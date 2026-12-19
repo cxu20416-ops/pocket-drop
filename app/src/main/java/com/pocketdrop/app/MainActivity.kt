@@ -14,6 +14,7 @@ import android.widget.CheckBox
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -23,7 +24,9 @@ import java.util.concurrent.Executors
 class MainActivity : AppCompatActivity() {
 
     private lateinit var tvPermissionStatus: TextView
+    private lateinit var tvOverlayTip: TextView
     private lateinit var btnGrantOverlay: Button
+    private lateinit var btnOpenAppInfo: Button
     private lateinit var btnToggleOverlay: Button
     private lateinit var btnSelectAll: Button
     private lateinit var btnShareSelected: Button
@@ -41,6 +44,9 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) {
         updatePermissionUi()
+        if (!Settings.canDrawOverlays(this)) {
+            showRestrictedSettingsDialog()
+        }
     }
 
     private val notifPermissionLauncher = registerForActivityResult(
@@ -81,7 +87,9 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         tvPermissionStatus = findViewById(R.id.tvPermissionStatus)
+        tvOverlayTip = findViewById(R.id.tvOverlayTip)
         btnGrantOverlay = findViewById(R.id.btnGrantOverlay)
+        btnOpenAppInfo = findViewById(R.id.btnOpenAppInfo)
         btnToggleOverlay = findViewById(R.id.btnToggleOverlay)
         btnSelectAll = findViewById(R.id.btnSelectAll)
         btnShareSelected = findViewById(R.id.btnShareSelected)
@@ -182,6 +190,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnGrantOverlay.setOnClickListener { openOverlaySettings() }
+        btnOpenAppInfo.setOnClickListener { openAppInfoSettings() }
         btnToggleOverlay.setOnClickListener {
             if (OverlayService.isRunning) {
                 startService(Intent(this, OverlayService::class.java).apply {
@@ -228,7 +237,45 @@ class MainActivity : AppCompatActivity() {
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             Uri.parse("package:$packageName")
         )
-        overlayPermissionLauncher.launch(intent)
+        runCatching {
+            overlayPermissionLauncher.launch(intent)
+        }.onFailure {
+            Toast.makeText(this, "当前系统不支持直接打开悬浮窗开关，已为你跳转应用信息", Toast.LENGTH_LONG).show()
+            openAppInfoSettings()
+        }
+    }
+
+    private fun openAppInfoSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:$packageName")
+        )
+        runCatching {
+            startActivity(intent)
+        }.onFailure {
+            Toast.makeText(this, "无法打开应用信息，请手动在系统设置中找到「随手传」", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showRestrictedSettingsDialog() {
+        val tip = buildString {
+            append("检测到悬浮窗权限仍未开启。如果刚才看到开关呈灰色或提示「受限制的设置 / 不被允许」，请按以下步骤解除：\n\n")
+            append("1. 点击下方「去应用信息」\n")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                append("2. 点右上角「⋮」→ 选择「允许受限制的设置」\n")
+            } else {
+                append("2. 打开「权限管理」→ 允许「悬浮窗 / 后台弹出界面」\n")
+            }
+            append("3. 返回随手传，再点「授权悬浮窗」开启即可\n\n")
+            append("注：部分国产系统（小米 / OPPO / vivo / 荣耀）还需在应用信息里关闭省电限制。")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("悬浮窗权限受限？")
+            .setMessage(tip)
+            .setPositiveButton("去应用信息") { _, _ -> openAppInfoSettings() }
+            .setNeutralButton("重试授权") { _, _ -> openOverlaySettings() }
+            .setNegativeButton("稍后再说", null)
+            .show()
     }
 
     private fun requestStartOverlay() {
@@ -276,6 +323,8 @@ class MainActivity : AppCompatActivity() {
             "悬浮窗权限：未授权（开启后可从分享自动弹出小窗）"
         }
         btnGrantOverlay.visibility = if (granted) View.GONE else View.VISIBLE
+        btnOpenAppInfo.visibility = if (granted) View.GONE else View.VISIBLE
+        tvOverlayTip.visibility = if (granted) View.GONE else View.VISIBLE
         btnToggleOverlay.text = if (OverlayService.isRunning) "关闭悬浮小窗" else "打开悬浮小窗"
     }
 
