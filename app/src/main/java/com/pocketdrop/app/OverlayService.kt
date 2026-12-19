@@ -240,7 +240,7 @@ class OverlayService : Service() {
         btnPanelShare = panelView.findViewById(R.id.btnPanelShare)
 
         val dm = resources.displayMetrics
-        val panelWidthPx = (290 * dm.density).toInt()
+        val panelWidthPx = (304 * dm.density).toInt()
         panelParams = baseLayoutParams().apply {
             width = panelWidthPx
             x = ((dm.widthPixels - panelWidthPx) / 2).coerceAtLeast(0)

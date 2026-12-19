@@ -39,7 +39,7 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-${{ github.run_number }}
-          name: PocketDrop v1.0.0 (#${{ github.run_number }})
+          tag_name: v1.1.0-${{ github.run_number }}
+          name: PocketDrop v1.1.0 (#${{ github.run_number }})
           files: app/build/outputs/apk/debug/app-debug.apk
-          body: 自动编译的随手传（PocketDrop）Android 安装包。
+          body: 随手传（PocketDrop）v1.1.0：新增视频封面缩略图、彩色分类图标，全面优化悬浮球与悬浮面板 UI。

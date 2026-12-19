@@ -14,6 +14,22 @@ data class StashItem(
 ) {
     val isText: Boolean get() = kind == KIND_TEXT
     val isImage: Boolean get() = !isText && mimeType.startsWith("image/", ignoreCase = true)
+    val isVideo: Boolean get() = !isText && mimeType.startsWith("video/", ignoreCase = true)
+    val isAudio: Boolean get() = !isText && mimeType.startsWith("audio/", ignoreCase = true)
+
+    fun badgeColors(): Pair<Int, Int> {
+        val ext = shortBadge().uppercase()
+        return when {
+            isText -> 0xFFECFDF5.toInt() to 0xFF047857.toInt()
+            isVideo -> 0xFFFEF2F2.toInt() to 0xFFB91C1C.toInt()
+            isAudio -> 0xFFF5F3FF.toInt() to 0xFF6D28D9.toInt()
+            ext == "PDF" -> 0xFFFEF2F2.toInt() to 0xFFDC2626.toInt()
+            ext in setOf("ZIP", "RAR", "7Z", "TAR", "GZ") -> 0xFFFFFBEB.toInt() to 0xFFB45309.toInt()
+            ext in setOf("DOC", "DOCX", "PPT", "PPTX", "XLS", "XLSX") -> 0xFFEFF6FF.toInt() to 0xFF1D4ED8.toInt()
+            ext == "APK" -> 0xFFECFDF5.toInt() to 0xFF059669.toInt()
+            else -> 0xFFF1F5F9.toInt() to 0xFF334155.toInt()
+        }
+    }
 
     fun shortBadge(): String {
         if (isText) return "TXT"

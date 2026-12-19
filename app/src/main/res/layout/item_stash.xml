@@ -3,25 +3,29 @@
     android:id="@+id/itemRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="6dp"
+    android:layout_marginBottom="7dp"
     android:background="@drawable/bg_item"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="8dp">
+    android:paddingHorizontal="10dp"
+    android:paddingVertical="9dp">
 
     <CheckBox
         android:id="@+id/itemCheck"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="4dp"
+        android:layout_marginEnd="6dp"
+        android:buttonTint="#2563EB"
         android:minWidth="0dp"
         android:minHeight="0dp" />
 
     <FrameLayout
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:id="@+id/itemThumbContainer"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
         android:layout_marginEnd="10dp"
-        android:background="@drawable/bg_thumb">
+        android:background="@drawable/bg_thumb"
+        android:clipToOutline="true">
 
         <ImageView
             android:id="@+id/itemThumb"
@@ -29,6 +33,17 @@
             android:layout_height="match_parent"
             android:contentDescription="缩略图"
             android:scaleType="centerCrop"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/itemVideoPlay"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_play_circle"
+            android:contentDescription="视频"
+            android:padding="2dp"
+            android:src="@drawable/ic_play_overlay"
             android:visibility="gone" />
 
         <TextView
@@ -65,17 +80,19 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:maxLines="1"
-            android:text="1.2 MB · 长按拖动"
+            android:text="1.2 MB · 长按拖出"
             android:textColor="#64748B"
             android:textSize="11sp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/itemDelete"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_chip"
         android:gravity="center"
         android:text="✕"
-        android:textColor="#94A3B8"
-        android:textSize="13sp" />
+        android:textColor="#64748B"
+        android:textSize="11sp" />
 </LinearLayout>

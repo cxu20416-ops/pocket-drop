@@ -119,7 +119,7 @@
             android:layout_height="38dp"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_button"
+            android:background="@drawable/bg_button_danger"
             android:text="清空"
             android:textAllCaps="false"
             android:textColor="#DC2626"

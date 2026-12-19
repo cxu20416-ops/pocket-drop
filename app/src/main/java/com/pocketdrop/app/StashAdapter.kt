@@ -3,6 +3,8 @@ package com.pocketdrop.app
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.drawable.GradientDrawable
+import android.media.MediaMetadataRetriever
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
@@ -10,6 +12,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -123,7 +126,16 @@ class StashAdapter(
 
     private fun bindThumbnail(holder: VH, item: StashItem) {
         holder.thumb.tag = item.id
-        if (!item.isImage) {
+        val (bgColor, fgColor) = item.badgeColors()
+        val radiusPx = 10f * context.resources.displayMetrics.density
+        holder.thumbContainer.background = GradientDrawable().apply {
+            cornerRadius = radiusPx
+            setColor(bgColor)
+        }
+        holder.extBadge.setTextColor(fgColor)
+        holder.videoPlay.visibility = View.GONE
+
+        if (!item.isImage && !item.isVideo) {
             holder.thumb.visibility = View.GONE
             holder.extBadge.visibility = View.VISIBLE
             holder.extBadge.text = item.shortBadge()
@@ -135,24 +147,53 @@ class StashAdapter(
             holder.thumb.setImageBitmap(cached)
             holder.thumb.visibility = View.VISIBLE
             holder.extBadge.visibility = View.GONE
+            holder.videoPlay.visibility = if (item.isVideo) View.VISIBLE else View.GONE
             return
         }
 
         holder.thumb.visibility = View.GONE
         holder.extBadge.visibility = View.VISIBLE
-        holder.extBadge.text = "IMG"
+        holder.extBadge.text = if (item.isVideo) "VID" else "IMG"
 
         val file = StashRepository.fileFor(context, item) ?: return
         thumbExecutor.execute {
-            val bmp = decodeThumb(file, 96) ?: return@execute
+            val bmp = if (item.isVideo) decodeVideoFrame(file, 96) else decodeThumb(file, 96)
+            if (bmp == null) return@execute
             thumbCache.put(item.id, bmp)
             mainHandler.post {
                 if (holder.thumb.tag == item.id) {
                     holder.thumb.setImageBitmap(bmp)
                     holder.thumb.visibility = View.VISIBLE
                     holder.extBadge.visibility = View.GONE
+                    holder.videoPlay.visibility = if (item.isVideo) View.VISIBLE else View.GONE
                 }
             }
+        }
+    }
+
+    private fun decodeVideoFrame(file: File, targetPx: Int): Bitmap? {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val raw = retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: return null
+            val scale = targetPx.toFloat() / maxOf(raw.width, raw.height).coerceAtLeast(1)
+            if (scale < 1f) {
+                val scaled = Bitmap.createScaledBitmap(
+                    raw,
+                    (raw.width * scale).toInt().coerceAtLeast(1),
+                    (raw.height * scale).toInt().coerceAtLeast(1),
+                    true
+                )
+                if (scaled !== raw) raw.recycle()
+                scaled
+            } else {
+                raw
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
         }
     }
 
@@ -174,7 +215,9 @@ class StashAdapter(
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val root: LinearLayout = v.findViewById(R.id.itemRoot)
         val check: CheckBox = v.findViewById(R.id.itemCheck)
+        val thumbContainer: FrameLayout = v.findViewById(R.id.itemThumbContainer)
         val thumb: ImageView = v.findViewById(R.id.itemThumb)
+        val videoPlay: ImageView = v.findViewById(R.id.itemVideoPlay)
         val extBadge: TextView = v.findViewById(R.id.itemExtBadge)
         val name: TextView = v.findViewById(R.id.itemName)
         val meta: TextView = v.findViewById(R.id.itemMeta)
