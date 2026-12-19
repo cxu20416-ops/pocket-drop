@@ -1,27 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_bg">#2563EB</color>
+    <color name="ic_launcher_bg">#C83328</color>
 
-    <color name="surface_bg">#F8FAFC</color>
-    <color name="surface_card">#FFFFFF</color>
-    <color name="surface_panel">#F2FFFFFF</color>
-    <color name="surface_selected">#EFF6FF</color>
-    <color name="surface_subtle">#F1F5F9</color>
-    <color name="surface_chip">#E2E8F0</color>
-    <color name="surface_danger">#FEF2F2</color>
+    <!-- Smartisan TNT light: warm paper & subtle tactile ivory -->
+    <color name="surface_bg">#F1EFEA</color>
+    <color name="surface_card">#FAF9F6</color>
+    <color name="surface_card_bottom">#F2EFE9</color>
+    <color name="surface_panel">#F5F7F5F0</color>
+    <color name="surface_header">#ECE9E2</color>
+    <color name="surface_selected">#FDF1F0</color>
+    <color name="surface_subtle">#EAE7E0</color>
+    <color name="surface_button_top">#FFFFFF</color>
+    <color name="surface_button_bottom">#E7E3DB</color>
+    <color name="surface_chip">#EAE6DE</color>
+    <color name="surface_danger">#FAECEA</color>
+    <color name="surface_danger_bottom">#F0D8D4</color>
 
-    <color name="border_subtle">#E2E8F0</color>
-    <color name="border_panel">#CBD5E1</color>
-    <color name="drag_handle">#CBD5E1</color>
+    <color name="border_subtle">#D6D1C7</color>
+    <color name="border_panel">#C7C1B5</color>
+    <color name="border_highlight">#FFFFFF</color>
+    <color name="divider_line">#DFDAD0</color>
+    <color name="drag_handle">#BEB8AC</color>
 
-    <color name="text_primary">#0F172A</color>
-    <color name="text_secondary">#475569</color>
-    <color name="text_muted">#64748B</color>
-    <color name="text_hint">#94A3B8</color>
-    <color name="text_chip">#334155</color>
+    <color name="text_primary">#24211D</color>
+    <color name="text_secondary">#5A554E</color>
+    <color name="text_muted">#807A70</color>
+    <color name="text_hint">#9E988E</color>
+    <color name="text_chip">#3F3B36</color>
 
-    <color name="accent_primary">#2563EB</color>
-    <color name="accent_start">#3B82F6</color>
-    <color name="accent_end">#1D4ED8</color>
-    <color name="accent_danger">#DC2626</color>
+    <!-- Classic Smartisan Vermilion -->
+    <color name="accent_primary">#D93E33</color>
+    <color name="accent_start">#E25348</color>
+    <color name="accent_end">#B62B22</color>
+    <color name="accent_highlight">#EC8077</color>
+    <color name="accent_danger">#B82E24</color>
+    <color name="badge_bg">#24211D</color>
 </resources>

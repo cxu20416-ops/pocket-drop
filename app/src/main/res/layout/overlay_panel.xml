@@ -6,22 +6,24 @@
     android:background="@drawable/bg_panel"
     android:elevation="16dp"
     android:orientation="vertical"
-    android:paddingHorizontal="14dp"
-    android:paddingTop="10dp"
-    android:paddingBottom="14dp">
+    android:padding="1dp">
 
+    <!-- Smartisan TNT style recessed title bar -->
     <LinearLayout
         android:id="@+id/panelHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@drawable/bg_panel_header"
         android:orientation="vertical"
-        android:paddingBottom="8dp">
+        android:paddingHorizontal="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="9dp">
 
         <View
-            android:layout_width="38dp"
-            android:layout_height="4dp"
+            android:layout_width="34dp"
+            android:layout_height="3.5dp"
             android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="10dp"
+            android:layout_marginBottom="8dp"
             android:background="@drawable/bg_drag_handle" />
 
         <LinearLayout
@@ -35,9 +37,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:letterSpacing="0.02"
                 android:text="随手传 (0)"
                 android:textColor="@color/text_primary"
-                android:textSize="16sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -46,8 +49,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:background="@drawable/bg_chip"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="4dp"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="3.5dp"
                 android:text="全选"
                 android:textColor="@color/accent_primary"
                 android:textSize="11sp"
@@ -59,123 +62,144 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:background="@drawable/bg_chip"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="4dp"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="3.5dp"
                 android:text="收起"
                 android:textColor="@color/text_chip"
                 android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/btnPanelClose"
-                android:layout_width="26dp"
-                android:layout_height="26dp"
+                android:layout_width="25dp"
+                android:layout_height="25dp"
                 android:background="@drawable/bg_chip"
                 android:gravity="center"
                 android:text="✕"
                 android:textColor="@color/text_muted"
-                android:textSize="12sp" />
+                android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <TextView
+    <!-- Crisp 1dp hairline divider -->
+    <View
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingBottom="8dp"
-        android:text="拖横条移动 · 点图标预览 · 长按拖出"
-        android:textColor="@color/text_muted"
-        android:textSize="11sp" />
-
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="248dp">
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/panelRecycler"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingBottom="2dp" />
-
-        <LinearLayout
-            android:id="@+id/panelEmpty"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="暂存区还是空的"
-                android:textColor="@color/text_muted"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:text="分享进来，或点下方「剪贴板」"
-                android:textColor="@color/text_hint"
-                android:textSize="11sp" />
-        </LinearLayout>
-    </FrameLayout>
+        android:layout_height="1dp"
+        android:background="@color/divider_line" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp">
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnPanelClipboard"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_button"
-            android:text="剪贴板"
-            android:textAllCaps="false"
-            android:textColor="@color/text_chip"
-            android:textSize="11sp" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="7dp"
+            android:text="拖顶栏移动 · 点图标预览 · 长按拖出 · 可直接拖入"
+            android:textColor="@color/text_muted"
+            android:textSize="10.5sp" />
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnPanelOpenApp"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginHorizontal="2dp"
-            android:layout_weight="0.95"
-            android:background="@drawable/bg_button"
-            android:text="主界面"
-            android:textAllCaps="false"
-            android:textColor="@color/text_chip"
-            android:textSize="11sp" />
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="244dp">
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnPanelShare"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginHorizontal="2dp"
-            android:layout_weight="1.25"
-            android:background="@drawable/bg_button_primary"
-            android:text="分享"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/panelRecycler"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingBottom="2dp" />
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnPanelClear"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="4dp"
-            android:layout_weight="0.85"
-            android:background="@drawable/bg_button_danger"
-            android:text="清空"
-            android:textAllCaps="false"
-            android:textColor="@color/accent_danger"
-            android:textSize="11sp" />
+            <LinearLayout
+                android:id="@+id/panelEmpty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="中转站是空的"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:text="分享 / 拖入文件，或点下方「剪贴板」"
+                    android:textColor="@color/text_hint"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="9dp"
+            android:background="@color/divider_line" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnPanelClipboard"
+                android:layout_width="0dp"
+                android:layout_height="35dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_button"
+                android:text="剪贴板"
+                android:textAllCaps="false"
+                android:textColor="@color/text_chip"
+                android:textSize="11sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnPanelOpenApp"
+                android:layout_width="0dp"
+                android:layout_height="35dp"
+                android:layout_marginHorizontal="2dp"
+                android:layout_weight="0.95"
+                android:background="@drawable/bg_button"
+                android:text="主界面"
+                android:textAllCaps="false"
+                android:textColor="@color/text_chip"
+                android:textSize="11sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnPanelShare"
+                android:layout_width="0dp"
+                android:layout_height="35dp"
+                android:layout_marginHorizontal="2dp"
+                android:layout_weight="1.25"
+                android:background="@drawable/bg_button_primary"
+                android:text="分享"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnPanelClear"
+                android:layout_width="0dp"
+                android:layout_height="35dp"
+                android:layout_marginStart="4dp"
+                android:layout_weight="0.85"
+                android:background="@drawable/bg_button_danger"
+                android:text="清空"
+                android:textAllCaps="false"
+                android:textColor="@color/accent_danger"
+                android:textSize="11sp" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

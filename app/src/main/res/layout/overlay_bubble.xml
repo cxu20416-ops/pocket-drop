@@ -12,8 +12,8 @@
 
         <ImageView
             android:id="@+id/bubbleIcon"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:layout_gravity="center"
             android:contentDescription="随手传"
             android:src="@drawable/ic_bubble_drop" />
@@ -28,7 +28,7 @@
         android:elevation="10dp"
         android:gravity="center"
         android:text="0"
-        android:textColor="#FFFFFF"
+        android:textColor="@color/surface_card"
         android:textSize="11sp"
         android:textStyle="bold"
         android:visibility="gone" />

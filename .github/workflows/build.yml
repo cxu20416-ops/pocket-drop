@@ -39,7 +39,7 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.0-${{ github.run_number }}
-          name: PocketDrop v1.3.0 (#${{ github.run_number }})
+          tag_name: v1.4.0-${{ github.run_number }}
+          name: PocketDrop v1.4.0 (#${{ github.run_number }})
           files: app/build/outputs/apk/debug/app-debug.apk
-          body: 随手传（PocketDrop）v1.3.0：支持反向拖入悬浮球/面板/主界面接住文件与文字、剪贴板图片链接自动识别下载、可选「小窗开启时自动收入新保存图片」开关。
+          body: 随手传（PocketDrop）v1.4.0：致敬 Smartisan TNT / 锤子科技经典拟物设计语言——温润纸感米白 / 曜石黑双主题、细腻发丝描边、微凸实体键、独立顶栏窗口、经典锤子朱红强调色与悬浮旋钮。

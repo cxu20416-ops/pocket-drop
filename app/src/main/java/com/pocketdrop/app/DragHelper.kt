@@ -178,7 +178,7 @@ object DragHelper {
         private val widthPx = (180 * density).toInt()
         private val heightPx = (52 * density).toInt()
         private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#2563EB")
+            color = Color.parseColor("#D93E33")
         }
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
@@ -186,7 +186,7 @@ object DragHelper {
             isFakeBoldText = true
         }
         private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1E40AF")
+            color = Color.parseColor("#9F231A")
         }
 
         override fun onProvideShadowMetrics(outShadowSize: Point, outShadowTouchPoint: Point) {
