@@ -1,0 +1,183 @@
+package com.pocketdrop.app
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
+import android.util.LruCache
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+import java.io.File
+import java.util.concurrent.Executors
+
+class StashAdapter(
+    private val context: Context,
+    private val onSelectionChanged: (Int) -> Unit,
+    private val onDelete: (StashItem) -> Unit,
+    private val onDragInitiated: ((View, List<StashItem>) -> Unit)? = null
+) : RecyclerView.Adapter<StashAdapter.VH>() {
+
+    private var data: List<StashItem> = emptyList()
+    private val selectedIds = LinkedHashSet<String>()
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val thumbExecutor = Executors.newFixedThreadPool(2)
+    private val thumbCache = object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+
+    fun submitList(items: List<StashItem>) {
+        data = items
+        val validIds = items.mapTo(HashSet()) { it.id }
+        selectedIds.retainAll(validIds)
+        notifyDataSetChanged()
+        onSelectionChanged(selectedIds.size)
+    }
+
+    fun getSelectedItems(): List<StashItem> = data.filter { selectedIds.contains(it.id) }
+
+    fun getAllItems(): List<StashItem> = data
+
+    fun toggleSelectAll(): Boolean {
+        if (data.isEmpty()) return false
+        val selectAll = selectedIds.size < data.size
+        selectedIds.clear()
+        if (selectAll) selectedIds.addAll(data.map { it.id })
+        notifyDataSetChanged()
+        onSelectionChanged(selectedIds.size)
+        return selectAll
+    }
+
+    fun release() {
+        thumbExecutor.shutdownNow()
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val v = LayoutInflater.from(parent.context).inflate(R.layout.item_stash, parent, false)
+        return VH(v)
+    }
+
+    override fun getItemCount(): Int = data.size
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val item = data[position]
+        val isSelected = selectedIds.contains(item.id)
+
+        holder.root.setBackgroundResource(
+            if (isSelected) R.drawable.bg_item_selected else R.drawable.bg_item
+        )
+        holder.name.text = item.displayName
+        holder.meta.text = if (isSelected && selectedIds.size > 1) {
+            "${item.formattedSize()} · 长按批量拖出 (${selectedIds.size})"
+        } else {
+            "${item.formattedSize()} · 长按拖出"
+        }
+
+        holder.check.setOnCheckedChangeListener(null)
+        holder.check.isChecked = isSelected
+        holder.check.setOnCheckedChangeListener { _, checked ->
+            if (checked) selectedIds.add(item.id) else selectedIds.remove(item.id)
+            notifyItemChanged(holder.bindingAdapterPosition.takeIf { it >= 0 } ?: position)
+            onSelectionChanged(selectedIds.size)
+        }
+
+        holder.root.setOnClickListener {
+            val pos = holder.bindingAdapterPosition
+            if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
+            val target = data[pos]
+            if (selectedIds.contains(target.id)) selectedIds.remove(target.id) else selectedIds.add(target.id)
+            notifyItemChanged(pos)
+            onSelectionChanged(selectedIds.size)
+        }
+
+        holder.root.setOnLongClickListener { view ->
+            val pos = holder.bindingAdapterPosition
+            if (pos == RecyclerView.NO_POSITION) return@setOnLongClickListener false
+            val target = data[pos]
+            val dragBatch = if (selectedIds.contains(target.id) && selectedIds.size > 1) {
+                getSelectedItems()
+            } else {
+                listOf(target)
+            }
+            if (onDragInitiated != null) {
+                onDragInitiated.invoke(view, dragBatch)
+            } else {
+                DragHelper.startCrossAppDrag(view, dragBatch)
+            }
+            true
+        }
+
+        holder.delete.setOnClickListener {
+            onDelete(item)
+        }
+
+        bindThumbnail(holder, item)
+    }
+
+    private fun bindThumbnail(holder: VH, item: StashItem) {
+        holder.thumb.tag = item.id
+        if (!item.isImage) {
+            holder.thumb.visibility = View.GONE
+            holder.extBadge.visibility = View.VISIBLE
+            holder.extBadge.text = item.shortBadge()
+            return
+        }
+
+        val cached = thumbCache.get(item.id)
+        if (cached != null) {
+            holder.thumb.setImageBitmap(cached)
+            holder.thumb.visibility = View.VISIBLE
+            holder.extBadge.visibility = View.GONE
+            return
+        }
+
+        holder.thumb.visibility = View.GONE
+        holder.extBadge.visibility = View.VISIBLE
+        holder.extBadge.text = "IMG"
+
+        val file = StashRepository.fileFor(context, item) ?: return
+        thumbExecutor.execute {
+            val bmp = decodeThumb(file, 96) ?: return@execute
+            thumbCache.put(item.id, bmp)
+            mainHandler.post {
+                if (holder.thumb.tag == item.id) {
+                    holder.thumb.setImageBitmap(bmp)
+                    holder.thumb.visibility = View.VISIBLE
+                    holder.extBadge.visibility = View.GONE
+                }
+            }
+        }
+    }
+
+    private fun decodeThumb(file: File, targetPx: Int): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > targetPx * 2 || bounds.outHeight / sample > targetPx * 2) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            BitmapFactory.decodeFile(file.absolutePath, opts)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    class VH(v: View) : RecyclerView.ViewHolder(v) {
+        val root: LinearLayout = v.findViewById(R.id.itemRoot)
+        val check: CheckBox = v.findViewById(R.id.itemCheck)
+        val thumb: ImageView = v.findViewById(R.id.itemThumb)
+        val extBadge: TextView = v.findViewById(R.id.itemExtBadge)
+        val name: TextView = v.findViewById(R.id.itemName)
+        val meta: TextView = v.findViewById(R.id.itemMeta)
+        val delete: TextView = v.findViewById(R.id.itemDelete)
+    }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">随手传</string>
+    <string name="share_target_label">放入随手传</string>
+    <string name="notif_channel_name">随手传悬浮中转站</string>
+    <string name="notif_title">随手传运行中</string>
+    <string name="notif_text">点击展开悬浮小窗，长按文件即可跨应用拖出</string>
+    <string name="notif_action_open">展开</string>
+    <string name="notif_action_stop">关闭</string>
+</resources>
