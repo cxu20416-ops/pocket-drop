@@ -15,7 +15,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginEnd="6dp"
-        android:buttonTint="#2563EB"
+        android:buttonTint="@color/accent_primary"
         android:minWidth="0dp"
         android:minHeight="0dp" />
 
@@ -52,7 +52,7 @@
             android:layout_height="match_parent"
             android:gravity="center"
             android:text="FILE"
-            android:textColor="#334155"
+            android:textColor="@color/text_chip"
             android:textSize="10sp"
             android:textStyle="bold" />
     </FrameLayout>
@@ -70,7 +70,7 @@
             android:ellipsize="middle"
             android:maxLines="1"
             android:text="file.pdf"
-            android:textColor="#0F172A"
+            android:textColor="@color/text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -81,7 +81,7 @@
             android:layout_marginTop="2dp"
             android:maxLines="1"
             android:text="1.2 MB · 长按拖出"
-            android:textColor="#64748B"
+            android:textColor="@color/text_muted"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -93,6 +93,6 @@
         android:background="@drawable/bg_chip"
         android:gravity="center"
         android:text="✕"
-        android:textColor="#64748B"
+        android:textColor="@color/text_muted"
         android:textSize="11sp" />
 </LinearLayout>

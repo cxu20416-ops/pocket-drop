@@ -7,8 +7,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.DragEvent
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,6 +33,7 @@ class MainActivity : AppCompatActivity() {
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private val stashListener: () -> Unit = { refreshList() }
+    private var lastDraggedIds: List<String> = emptyList()
 
     private val overlayPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -77,9 +80,34 @@ class MainActivity : AppCompatActivity() {
                 val total = adapter.itemCount
                 btnSelectAll.text = if (total > 0 && selected == total) "取消全选" else "全选"
             },
-            onDelete = { item -> StashRepository.remove(this, item.id) }
+            onDelete = { item -> StashRepository.remove(this, item.id) },
+            onDragInitiated = { view, batch ->
+                if (DragHelper.startCrossAppDrag(view, batch)) {
+                    lastDraggedIds = batch.map { it.id }
+                }
+            }
         )
         recycler.adapter = adapter
+        findViewById<View>(android.R.id.content).setOnDragListener { _, event ->
+            if (event.action == DragEvent.ACTION_DRAG_ENDED) {
+                val ids = lastDraggedIds
+                lastDraggedIds = emptyList()
+                if (event.result && ids.isNotEmpty() && AppPrefs.isConfirmRemoveEnabled(this)) {
+                    ConfirmRemoveActivity.launch(this, ids)
+                }
+            }
+            true
+        }
+
+        val checkConfirmRemove = findViewById<CheckBox>(R.id.checkConfirmRemove)
+        checkConfirmRemove.isChecked = AppPrefs.isConfirmRemoveEnabled(this)
+        checkConfirmRemove.setOnCheckedChangeListener { _, checked ->
+            AppPrefs.setConfirmRemoveEnabled(this, checked)
+        }
+
+        findViewById<Button>(R.id.btnClipboard).setOnClickListener {
+            ClipboardCaptureActivity.launch(this)
+        }
 
         btnGrantOverlay.setOnClickListener { openOverlaySettings() }
         btnToggleOverlay.setOnClickListener {

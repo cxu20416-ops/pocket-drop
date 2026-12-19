@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F8FAFC"
+    android:background="@color/surface_bg"
     android:orientation="vertical"
     android:padding="16dp">
 
@@ -10,7 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="随手传 · 跨应用文件中转站"
-        android:textColor="#0F172A"
+        android:textColor="@color/text_primary"
         android:textSize="22sp"
         android:textStyle="bold" />
 
@@ -18,8 +18,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="在任意应用点「分享 → 放入随手传」，小窗里长按文件（或多选后长按）即可拖入目标应用；若目标应用不支持拖入，也可用「分享」按钮。"
-        android:textColor="#475569"
+        android:text="任意应用点「分享 → 放入随手传」；点缩略图可预览；长按文件（或勾选多选后长按）即可跨应用拖出。"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp" />
 
     <LinearLayout
@@ -35,7 +35,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="悬浮窗权限：检测中..."
-            android:textColor="#334155"
+            android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
         <LinearLayout
@@ -53,7 +53,7 @@
                 android:background="@drawable/bg_button"
                 android:text="授权悬浮窗"
                 android:textAllCaps="false"
-                android:textColor="#0F172A"
+                android:textColor="@color/text_primary"
                 android:textSize="13sp" />
 
             <androidx.appcompat.widget.AppCompatButton
@@ -68,6 +68,16 @@
                 android:textColor="#FFFFFF"
                 android:textSize="13sp" />
         </LinearLayout>
+
+        <CheckBox
+            android:id="@+id/checkConfirmRemove"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:buttonTint="@color/accent_primary"
+            android:text="拖出成功后弹窗确认是否自动移除"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -81,32 +91,44 @@
             android:id="@+id/btnAddFiles"
             android:layout_width="0dp"
             android:layout_height="38dp"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/bg_button"
-            android:text="+ 添加文件"
+            android:text="+ 文件"
             android:textAllCaps="false"
-            android:textColor="#0F172A"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnClipboard"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginHorizontal="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_button"
+            android:text="剪贴板"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
             android:textSize="12sp" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnSelectAll"
             android:layout_width="0dp"
             android:layout_height="38dp"
-            android:layout_marginHorizontal="3dp"
+            android:layout_marginHorizontal="2dp"
             android:layout_weight="1"
             android:background="@drawable/bg_button"
             android:text="全选"
             android:textAllCaps="false"
-            android:textColor="#0F172A"
+            android:textColor="@color/text_primary"
             android:textSize="12sp" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnShareSelected"
             android:layout_width="0dp"
             android:layout_height="38dp"
-            android:layout_marginHorizontal="3dp"
-            android:layout_weight="1"
+            android:layout_marginHorizontal="2dp"
+            android:layout_weight="1.1"
             android:background="@drawable/bg_button_primary"
             android:text="分享"
             android:textAllCaps="false"
@@ -117,12 +139,12 @@
             android:id="@+id/btnClearAll"
             android:layout_width="0dp"
             android:layout_height="38dp"
-            android:layout_marginStart="6dp"
-            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_weight="0.9"
             android:background="@drawable/bg_button_danger"
             android:text="清空"
             android:textAllCaps="false"
-            android:textColor="#DC2626"
+            android:textColor="@color/accent_danger"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -132,7 +154,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:text="暂存区（0 项）"
-        android:textColor="#475569"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp"
         android:textStyle="bold" />
 
@@ -153,8 +175,8 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:gravity="center"
-            android:text="暂存区是空的\n从其他应用分享文件进来，或点上方「+ 添加文件」"
-            android:textColor="#94A3B8"
+            android:text="暂存区是空的\n从其他应用分享、读取剪贴板，或点「+ 文件」"
+            android:textColor="@color/text_hint"
             android:textSize="14sp" />
     </FrameLayout>
 

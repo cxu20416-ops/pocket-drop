@@ -121,6 +121,10 @@ class StashAdapter(
             onDelete(item)
         }
 
+        holder.thumbContainer.setOnClickListener {
+            PreviewActivity.launch(context, item.id)
+        }
+
         bindThumbnail(holder, item)
     }
 

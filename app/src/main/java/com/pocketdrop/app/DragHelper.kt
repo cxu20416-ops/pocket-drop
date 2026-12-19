@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.RectF
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.Toast
 
@@ -18,6 +19,11 @@ object DragHelper {
     fun startCrossAppDrag(sourceView: View, items: List<StashItem>): Boolean {
         if (items.isEmpty()) return false
         val context = sourceView.context
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            Toast.makeText(context, "Android 6.0 不支持跨应用直拖，已切换为系统分享", Toast.LENGTH_SHORT).show()
+            shareItems(context, items)
+            return false
+        }
         val clip = buildClipData(context, items) ?: run {
             Toast.makeText(context, "找不到可拖出的文件", Toast.LENGTH_SHORT).show()
             return false

@@ -7,12 +7,14 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import android.view.ContextThemeWrapper
 import android.view.DragEvent
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -50,16 +52,20 @@ class OverlayService : Service() {
 
     private lateinit var bubbleBadge: TextView
     private lateinit var panelTitle: TextView
-    private lateinit var panelEmpty: TextView
+    private lateinit var panelEmpty: View
     private lateinit var btnPanelSelectAll: TextView
     private lateinit var btnPanelShare: Button
     private lateinit var adapter: StashAdapter
 
     private var bubbleAdded = false
     private var panelAdded = false
+    private var lastNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
+    private var lastDraggedIds: List<String> = emptyList()
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val restoreAlphaRunnable = Runnable {
         if (panelAdded) panelView.alpha = 1f
+        lastDraggedIds = emptyList()
     }
 
     private val stashListener: () -> Unit = { refreshData() }
@@ -67,6 +73,7 @@ class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        lastNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         startForegroundCompat()
@@ -80,6 +87,42 @@ class OverlayService : Service() {
         initPanelView()
         StashRepository.addListener(stashListener)
         refreshData()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val nightMode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        if (nightMode == lastNightMode || !Settings.canDrawOverlays(this)) return
+        lastNightMode = nightMode
+
+        val wasPanel = panelAdded
+        val wasBubble = bubbleAdded
+        val oldBubbleX = if (::bubbleParams.isInitialized) bubbleParams.x else null
+        val oldBubbleY = if (::bubbleParams.isInitialized) bubbleParams.y else null
+        val oldPanelX = if (::panelParams.isInitialized) panelParams.x else null
+        val oldPanelY = if (::panelParams.isInitialized) panelParams.y else null
+
+        if (bubbleAdded) {
+            runCatching { windowManager.removeView(bubbleView) }
+            bubbleAdded = false
+        }
+        if (panelAdded) {
+            runCatching { windowManager.removeView(panelView) }
+            panelAdded = false
+        }
+        if (::adapter.isInitialized) adapter.release()
+
+        initBubbleView()
+        initPanelView()
+        if (oldBubbleX != null && oldBubbleY != null) {
+            bubbleParams.x = oldBubbleX
+            bubbleParams.y = oldBubbleY
+        }
+        if (oldPanelX != null && oldPanelY != null) {
+            panelParams.x = oldPanelX
+            panelParams.y = oldPanelY
+        }
+        if (wasPanel) showPanel() else if (wasBubble) showBubble()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -118,15 +161,21 @@ class OverlayService : Service() {
         super.onDestroy()
     }
 
+    private fun themedInflater(): LayoutInflater {
+        val themed = ContextThemeWrapper(this, R.style.Theme_PocketDrop)
+        return LayoutInflater.from(themed)
+    }
+
     private fun startForegroundCompat() {
+        val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
         val openIntent = Intent(this, OverlayService::class.java).apply { action = ACTION_EXPAND }
-        val openPending = PendingIntent.getService(
-            this, 1, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val openPending = PendingIntent.getService(this, 1, openIntent, pendingFlags)
         val stopIntent = Intent(this, OverlayService::class.java).apply { action = ACTION_STOP }
-        val stopPending = PendingIntent.getService(
-            this, 2, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val stopPending = PendingIntent.getService(this, 2, stopIntent, pendingFlags)
 
         val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_share)
@@ -146,20 +195,28 @@ class OverlayService : Service() {
     }
 
     private fun createNotificationChannel() {
-        val manager = getSystemService(NotificationManager::class.java)
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.notif_channel_name),
-            NotificationManager.IMPORTANCE_LOW
-        )
-        manager.createNotificationChannel(channel)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java)
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.notif_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            )
+            manager.createNotificationChannel(channel)
+        }
     }
 
+    @Suppress("DEPRECATION")
     private fun baseLayoutParams(): WindowManager.LayoutParams {
+        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
         return WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            overlayType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
@@ -169,13 +226,12 @@ class OverlayService : Service() {
     }
 
     private fun initBubbleView() {
-        val inflater = LayoutInflater.from(this)
-        bubbleView = inflater.inflate(R.layout.overlay_bubble, null)
+        bubbleView = themedInflater().inflate(R.layout.overlay_bubble, null)
         bubbleBadge = bubbleView.findViewById(R.id.bubbleBadge)
 
         val dm = resources.displayMetrics
         bubbleParams = baseLayoutParams().apply {
-            x = dm.widthPixels - (64 * dm.density).toInt()
+            x = dm.widthPixels - (68 * dm.density).toInt()
             y = (dm.heightPixels * 0.35f).toInt()
         }
 
@@ -204,8 +260,8 @@ class OverlayService : Service() {
                         dragged = true
                     }
                     if (dragged) {
-                        bubbleParams.x = (startX + dx).coerceIn(0, dm.widthPixels - (52 * dm.density).toInt())
-                        bubbleParams.y = (startY + dy).coerceIn(0, dm.heightPixels - (60 * dm.density).toInt())
+                        bubbleParams.x = (startX + dx).coerceIn(0, dm.widthPixels - (56 * dm.density).toInt())
+                        bubbleParams.y = (startY + dy).coerceIn(0, dm.heightPixels - (64 * dm.density).toInt())
                         if (bubbleAdded) windowManager.updateViewLayout(bubbleView, bubbleParams)
                     }
                     true
@@ -215,11 +271,11 @@ class OverlayService : Service() {
                     if (!dragged) {
                         showPanel()
                     } else {
-                        val center = bubbleParams.x + (30 * dm.density).toInt()
+                        val center = bubbleParams.x + (32 * dm.density).toInt()
                         bubbleParams.x = if (center < dm.widthPixels / 2) {
                             (8 * dm.density).toInt()
                         } else {
-                            dm.widthPixels - (68 * dm.density).toInt()
+                            dm.widthPixels - (72 * dm.density).toInt()
                         }
                         if (bubbleAdded) windowManager.updateViewLayout(bubbleView, bubbleParams)
                     }
@@ -232,8 +288,7 @@ class OverlayService : Service() {
     }
 
     private fun initPanelView() {
-        val inflater = LayoutInflater.from(this)
-        panelView = inflater.inflate(R.layout.overlay_panel, null)
+        panelView = themedInflater().inflate(R.layout.overlay_panel, null)
         panelTitle = panelView.findViewById(R.id.panelTitle)
         panelEmpty = panelView.findViewById(R.id.panelEmpty)
         btnPanelSelectAll = panelView.findViewById(R.id.btnPanelSelectAll)
@@ -260,6 +315,7 @@ class OverlayService : Service() {
             onDragInitiated = { view, batch ->
                 val started = DragHelper.startCrossAppDrag(view, batch)
                 if (started) {
+                    lastDraggedIds = batch.map { it.id }
                     panelView.alpha = 0.22f
                     mainHandler.removeCallbacks(restoreAlphaRunnable)
                     mainHandler.postDelayed(restoreAlphaRunnable, 8_000L)
@@ -268,16 +324,19 @@ class OverlayService : Service() {
         )
         recycler.adapter = adapter
 
-        // Restore opacity once drag completes.
         panelView.setOnDragListener { _, event ->
             if (event.action == DragEvent.ACTION_DRAG_ENDED) {
                 mainHandler.removeCallbacks(restoreAlphaRunnable)
                 panelView.alpha = 1f
+                val ids = lastDraggedIds
+                lastDraggedIds = emptyList()
+                if (event.result && ids.isNotEmpty() && AppPrefs.isConfirmRemoveEnabled(this)) {
+                    ConfirmRemoveActivity.launch(this, ids)
+                }
             }
             true
         }
 
-        // Allow dragging the mini-window by its title bar.
         val header = panelView.findViewById<View>(R.id.panelHeader)
         var startX = 0
         var startY = 0
@@ -309,6 +368,9 @@ class OverlayService : Service() {
         btnPanelSelectAll.setOnClickListener { adapter.toggleSelectAll() }
         panelView.findViewById<View>(R.id.btnPanelCollapse).setOnClickListener { showBubble() }
         panelView.findViewById<View>(R.id.btnPanelClose).setOnClickListener { stopSelf() }
+        panelView.findViewById<View>(R.id.btnPanelClipboard).setOnClickListener {
+            ClipboardCaptureActivity.launch(this)
+        }
         panelView.findViewById<View>(R.id.btnPanelOpenApp).setOnClickListener {
             showBubble()
             val intent = Intent(this, MainActivity::class.java).apply {

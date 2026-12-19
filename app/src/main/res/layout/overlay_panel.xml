@@ -36,7 +36,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="随手传 (0)"
-                android:textColor="#0F172A"
+                android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -49,7 +49,7 @@
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="4dp"
                 android:text="全选"
-                android:textColor="#1D4ED8"
+                android:textColor="@color/accent_primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
@@ -62,7 +62,7 @@
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="4dp"
                 android:text="收起"
-                android:textColor="#334155"
+                android:textColor="@color/text_chip"
                 android:textSize="11sp" />
 
             <TextView
@@ -72,7 +72,7 @@
                 android:background="@drawable/bg_chip"
                 android:gravity="center"
                 android:text="✕"
-                android:textColor="#64748B"
+                android:textColor="@color/text_muted"
                 android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
@@ -81,8 +81,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingBottom="8dp"
-        android:text="按住顶部横条移动 · 长按文件或勾选后批量拖出"
-        android:textColor="#64748B"
+        android:text="拖横条移动 · 点图标预览 · 长按拖出"
+        android:textColor="@color/text_muted"
         android:textSize="11sp" />
 
     <FrameLayout
@@ -108,7 +108,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="暂存区还是空的"
-                android:textColor="#64748B"
+                android:textColor="@color/text_muted"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -117,8 +117,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:gravity="center"
-                android:text="从其他应用点「分享 → 放入随手传」"
-                android:textColor="#94A3B8"
+                android:text="分享进来，或点下方「剪贴板」"
+                android:textColor="@color/text_hint"
                 android:textSize="11sp" />
         </LinearLayout>
     </FrameLayout>
@@ -130,23 +130,35 @@
         android:orientation="horizontal">
 
         <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnPanelClipboard"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_button"
+            android:text="剪贴板"
+            android:textAllCaps="false"
+            android:textColor="@color/text_chip"
+            android:textSize="11sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnPanelOpenApp"
             android:layout_width="0dp"
             android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
+            android:layout_marginHorizontal="2dp"
+            android:layout_weight="0.95"
             android:background="@drawable/bg_button"
             android:text="主界面"
             android:textAllCaps="false"
-            android:textColor="#334155"
-            android:textSize="12sp" />
+            android:textColor="@color/text_chip"
+            android:textSize="11sp" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnPanelShare"
             android:layout_width="0dp"
             android:layout_height="36dp"
             android:layout_marginHorizontal="2dp"
-            android:layout_weight="1.35"
+            android:layout_weight="1.25"
             android:background="@drawable/bg_button_primary"
             android:text="分享"
             android:textAllCaps="false"
@@ -158,12 +170,12 @@
             android:id="@+id/btnPanelClear"
             android:layout_width="0dp"
             android:layout_height="36dp"
-            android:layout_marginStart="6dp"
-            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:layout_weight="0.85"
             android:background="@drawable/bg_button_danger"
             android:text="清空"
             android:textAllCaps="false"
-            android:textColor="#DC2626"
-            android:textSize="12sp" />
+            android:textColor="@color/accent_danger"
+            android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>
