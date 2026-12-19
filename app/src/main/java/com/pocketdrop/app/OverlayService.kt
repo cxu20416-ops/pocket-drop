@@ -24,9 +24,12 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 class OverlayService : Service() {
@@ -34,6 +37,7 @@ class OverlayService : Service() {
     companion object {
         const val ACTION_SHOW_BUBBLE = "com.pocketdrop.app.action.SHOW_BUBBLE"
         const val ACTION_EXPAND = "com.pocketdrop.app.action.EXPAND"
+        const val ACTION_SYNC_WATCHER = "com.pocketdrop.app.action.SYNC_WATCHER"
         const val ACTION_STOP = "com.pocketdrop.app.action.STOP"
 
         private const val CHANNEL_ID = "pocketdrop_overlay"
@@ -56,15 +60,19 @@ class OverlayService : Service() {
     private lateinit var btnPanelSelectAll: TextView
     private lateinit var btnPanelShare: Button
     private lateinit var adapter: StashAdapter
+    private lateinit var mediaWatcher: MediaWatcher
 
     private var bubbleAdded = false
     private var panelAdded = false
+    private var isSelfDragging = false
     private var lastNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
     private var lastDraggedIds: List<String> = emptyList()
 
+    private val dropExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val restoreAlphaRunnable = Runnable {
         if (panelAdded) panelView.alpha = 1f
+        isSelfDragging = false
         lastDraggedIds = emptyList()
     }
 
@@ -82,6 +90,11 @@ class OverlayService : Service() {
             stopSelf()
             return
         }
+
+        mediaWatcher = MediaWatcher(this) { count ->
+            Toast.makeText(this, "已自动收入 $count 张新图片", Toast.LENGTH_SHORT).show()
+        }
+        syncMediaWatcher()
 
         initBubbleView()
         initPanelView()
@@ -137,6 +150,7 @@ class OverlayService : Service() {
                 return START_NOT_STICKY
             }
 
+            ACTION_SYNC_WATCHER -> syncMediaWatcher()
             ACTION_EXPAND -> showPanel()
             else -> showBubble()
         }
@@ -149,7 +163,9 @@ class OverlayService : Service() {
         isRunning = false
         mainHandler.removeCallbacks(restoreAlphaRunnable)
         StashRepository.removeListener(stashListener)
+        if (::mediaWatcher.isInitialized) mediaWatcher.release()
         if (::adapter.isInitialized) adapter.release()
+        dropExecutor.shutdownNow()
         if (bubbleAdded) {
             runCatching { windowManager.removeView(bubbleView) }
             bubbleAdded = false
@@ -159,6 +175,15 @@ class OverlayService : Service() {
             panelAdded = false
         }
         super.onDestroy()
+    }
+
+    private fun syncMediaWatcher() {
+        if (!::mediaWatcher.isInitialized) return
+        if (AppPrefs.isAutoCapturePhotosEnabled(this) && MediaWatcher.hasReadMediaPermission(this)) {
+            mediaWatcher.start()
+        } else {
+            mediaWatcher.stop()
+        }
     }
 
     private fun themedInflater(): LayoutInflater {
@@ -225,6 +250,39 @@ class OverlayService : Service() {
         }
     }
 
+    private fun handleExternalDrop(event: DragEvent): Boolean {
+        val (uris, text) = DragHelper.extractDropPayload(this, event.clipData)
+        if (uris.isEmpty() && text.isNullOrBlank()) return false
+
+        val mime = event.clipDescription?.let { desc ->
+            if (desc.mimeTypeCount > 0) desc.getMimeType(0) else null
+        }
+
+        val added = runCatching {
+            dropExecutor.submit<Int> {
+                var count = 0
+                if (uris.isNotEmpty()) {
+                    count += StashRepository.addFromUris(this, uris, mime)
+                }
+                if (!text.isNullOrBlank()) {
+                    if (StashRepository.looksLikeImageUrl(text) && StashRepository.addFromImageUrl(this, text)) {
+                        count += 1
+                    } else if (StashRepository.addText(this, text)) {
+                        count += 1
+                    }
+                }
+                count
+            }.get(1_800L, TimeUnit.MILLISECONDS)
+        }.getOrDefault(0)
+
+        if (added > 0) {
+            Toast.makeText(this, "已接住 $added 项内容", Toast.LENGTH_SHORT).show()
+            return true
+        }
+        Toast.makeText(this, "未读取到可保存的内容", Toast.LENGTH_SHORT).show()
+        return false
+    }
+
     private fun initBubbleView() {
         bubbleView = themedInflater().inflate(R.layout.overlay_bubble, null)
         bubbleBadge = bubbleView.findViewById(R.id.bubbleBadge)
@@ -233,6 +291,28 @@ class OverlayService : Service() {
         bubbleParams = baseLayoutParams().apply {
             x = dm.widthPixels - (68 * dm.density).toInt()
             y = (dm.heightPixels * 0.35f).toInt()
+        }
+
+        // Accept external images/files/text dragged directly onto the floating bubble.
+        bubbleView.setOnDragListener { v, event ->
+            if (isSelfDragging) return@setOnDragListener false
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> true
+                DragEvent.ACTION_DRAG_ENTERED -> {
+                    v.animate().scaleX(1.18f).scaleY(1.18f).setDuration(120).start()
+                    true
+                }
+                DragEvent.ACTION_DRAG_EXITED,
+                DragEvent.ACTION_DRAG_ENDED -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                    true
+                }
+                DragEvent.ACTION_DROP -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+                    handleExternalDrop(event)
+                }
+                else -> false
+            }
         }
 
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
@@ -313,28 +393,57 @@ class OverlayService : Service() {
             },
             onDelete = { item -> StashRepository.remove(this, item.id) },
             onDragInitiated = { view, batch ->
+                isSelfDragging = true
                 val started = DragHelper.startCrossAppDrag(view, batch)
                 if (started) {
                     lastDraggedIds = batch.map { it.id }
                     panelView.alpha = 0.22f
                     mainHandler.removeCallbacks(restoreAlphaRunnable)
                     mainHandler.postDelayed(restoreAlphaRunnable, 8_000L)
+                } else {
+                    isSelfDragging = false
                 }
             }
         )
         recycler.adapter = adapter
 
-        panelView.setOnDragListener { _, event ->
-            if (event.action == DragEvent.ACTION_DRAG_ENDED) {
-                mainHandler.removeCallbacks(restoreAlphaRunnable)
-                panelView.alpha = 1f
-                val ids = lastDraggedIds
-                lastDraggedIds = emptyList()
-                if (event.result && ids.isNotEmpty() && AppPrefs.isConfirmRemoveEnabled(this)) {
-                    ConfirmRemoveActivity.launch(this, ids)
+        // Handle BOTH outgoing drag completion AND incoming external drops cleanly.
+        panelView.setOnDragListener { v, event ->
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> true
+                DragEvent.ACTION_DRAG_ENTERED -> {
+                    if (!isSelfDragging) v.alpha = 0.88f
+                    true
                 }
+                DragEvent.ACTION_DRAG_EXITED -> {
+                    if (!isSelfDragging) v.alpha = 1f
+                    true
+                }
+                DragEvent.ACTION_DROP -> {
+                    if (!isSelfDragging) {
+                        v.alpha = 1f
+                        handleExternalDrop(event)
+                    } else {
+                        false
+                    }
+                }
+                DragEvent.ACTION_DRAG_ENDED -> {
+                    if (isSelfDragging) {
+                        mainHandler.removeCallbacks(restoreAlphaRunnable)
+                        panelView.alpha = 1f
+                        val ids = lastDraggedIds
+                        lastDraggedIds = emptyList()
+                        isSelfDragging = false
+                        if (event.result && ids.isNotEmpty() && AppPrefs.isConfirmRemoveEnabled(this)) {
+                            ConfirmRemoveActivity.launch(this, ids)
+                        }
+                    } else {
+                        v.alpha = 1f
+                    }
+                    true
+                }
+                else -> false
             }
-            true
         }
 
         val header = panelView.findViewById<View>(R.id.panelHeader)

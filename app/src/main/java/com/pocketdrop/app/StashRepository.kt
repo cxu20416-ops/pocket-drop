@@ -10,6 +10,8 @@ import androidx.core.content.FileProvider
 import org.json.JSONArray
 import java.io.File
 import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -165,6 +167,91 @@ object StashRepository {
             notifyListeners()
         }
         return added.size
+    }
+
+    fun looksLikeImageUrl(raw: String): Boolean {
+        val text = raw.trim()
+        if (!text.startsWith("http://", ignoreCase = true) && !text.startsWith("https://", ignoreCase = true)) {
+            return false
+        }
+        if (text.contains('\n') || text.contains(' ')) return false
+        val path = text.substringBefore('?').substringBefore('#').lowercase()
+        return path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") ||
+            path.endsWith(".webp") || path.endsWith(".gif") || path.endsWith(".bmp")
+    }
+
+    fun addFromImageUrl(context: Context, rawUrl: String): Boolean {
+        val app = context.applicationContext
+        val dir = stashDir(app)
+        val maxBytes = 25L * 1024L * 1024L
+        var conn: HttpURLConnection? = null
+        return try {
+            val url = URL(rawUrl.trim())
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8_000
+                readTimeout = 12_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "PocketDrop/1.3")
+            }
+            if (conn.responseCode !in 200..299) return false
+            val rawType = conn.contentType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+            if (!rawType.startsWith("image/")) return false
+
+            val urlName = rawUrl.substringBefore('?').substringBefore('#').substringAfterLast('/')
+            val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(rawType) ?: "jpg"
+            val displayName = if (urlName.contains('.') && urlName.length <= 80) {
+                urlName
+            } else {
+                "img_${System.currentTimeMillis()}.$ext"
+            }
+            val safeName = displayName.replace(Regex("[^A-Za-z0-9._\\-\\u4e00-\\u9fa5]"), "_")
+                .takeLast(80)
+                .ifBlank { "img.$ext" }
+            val id = UUID.randomUUID().toString()
+            val storedName = "${id}_$safeName"
+            val dest = File(dir, storedName)
+
+            var totalBytes = 0L
+            conn.inputStream.use { src ->
+                FileOutputStream(dest).use { dst ->
+                    val buf = ByteArray(16 * 1024)
+                    while (true) {
+                        val read = src.read(buf)
+                        if (read <= 0) break
+                        totalBytes += read
+                        if (totalBytes > maxBytes) {
+                            dest.delete()
+                            return false
+                        }
+                        dst.write(buf, 0, read)
+                    }
+                }
+            }
+            if (totalBytes == 0L) {
+                dest.delete()
+                return false
+            }
+
+            val item = StashItem(
+                id = id,
+                kind = StashItem.KIND_FILE,
+                displayName = displayName,
+                mimeType = rawType,
+                storedFileName = storedName,
+                sizeBytes = totalBytes
+            )
+            synchronized(lock) {
+                ensureLoadedLocked(app)
+                items.add(0, item)
+                saveLocked(app)
+            }
+            notifyListeners()
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            conn?.disconnect()
+        }
     }
 
     fun addText(context: Context, text: String): Boolean {

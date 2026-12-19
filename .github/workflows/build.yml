@@ -39,7 +39,7 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0-${{ github.run_number }}
-          name: PocketDrop v1.2.0 (#${{ github.run_number }})
+          tag_name: v1.3.0-${{ github.run_number }}
+          name: PocketDrop v1.3.0 (#${{ github.run_number }})
           files: app/build/outputs/apk/debug/app-debug.apk
-          body: 随手传（PocketDrop）v1.2.0：支持点击缩略图预览（图片/视频/文本复制/外部打开）、拖出后弹窗确认移除、一键剪贴板暂存、深浅色主题自动适配、兼容老机型（最低 Android 6.0 / API 23 + 传统 PNG 图标）。
+          body: 随手传（PocketDrop）v1.3.0：支持反向拖入悬浮球/面板/主界面接住文件与文字、剪贴板图片链接自动识别下载、可选「小窗开启时自动收入新保存图片」开关。

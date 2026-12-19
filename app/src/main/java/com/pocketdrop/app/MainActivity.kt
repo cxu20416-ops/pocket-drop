@@ -31,9 +31,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvEmpty: TextView
     private lateinit var adapter: StashAdapter
 
+    private lateinit var checkAutoCapture: CheckBox
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private val stashListener: () -> Unit = { refreshList() }
     private var lastDraggedIds: List<String> = emptyList()
+    private var isSelfDragging = false
 
     private val overlayPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -45,6 +47,21 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.RequestPermission()
     ) {
         startOverlayIfPermitted()
+    }
+
+    private val mediaPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            AppPrefs.setAutoCapturePhotosEnabled(this, true)
+            checkAutoCapture.isChecked = true
+            notifyOverlayWatcherChanged()
+            Toast.makeText(this, "已开启相册新图自动收入", Toast.LENGTH_SHORT).show()
+        } else {
+            AppPrefs.setAutoCapturePhotosEnabled(this, false)
+            checkAutoCapture.isChecked = false
+            Toast.makeText(this, "需要相册权限才能自动收入新保存的图片", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private val pickFilesLauncher = registerForActivityResult(
@@ -82,27 +99,82 @@ class MainActivity : AppCompatActivity() {
             },
             onDelete = { item -> StashRepository.remove(this, item.id) },
             onDragInitiated = { view, batch ->
+                isSelfDragging = true
                 if (DragHelper.startCrossAppDrag(view, batch)) {
                     lastDraggedIds = batch.map { it.id }
+                } else {
+                    isSelfDragging = false
                 }
             }
         )
         recycler.adapter = adapter
         findViewById<View>(android.R.id.content).setOnDragListener { _, event ->
-            if (event.action == DragEvent.ACTION_DRAG_ENDED) {
-                val ids = lastDraggedIds
-                lastDraggedIds = emptyList()
-                if (event.result && ids.isNotEmpty() && AppPrefs.isConfirmRemoveEnabled(this)) {
-                    ConfirmRemoveActivity.launch(this, ids)
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> true
+                DragEvent.ACTION_DROP -> {
+                    if (!isSelfDragging) {
+                        val (uris, text) = DragHelper.extractDropPayload(this, event.clipData)
+                        if (uris.isNotEmpty() || !text.isNullOrBlank()) {
+                            val mime = event.clipDescription?.let { d ->
+                                if (d.mimeTypeCount > 0) d.getMimeType(0) else null
+                            }
+                            val added = runCatching {
+                                ioExecutor.submit<Int> {
+                                    var c = 0
+                                    if (uris.isNotEmpty()) c += StashRepository.addFromUris(this, uris, mime)
+                                    if (!text.isNullOrBlank()) {
+                                        if (StashRepository.looksLikeImageUrl(text) && StashRepository.addFromImageUrl(this, text)) {
+                                            c += 1
+                                        } else if (StashRepository.addText(this, text)) {
+                                            c += 1
+                                        }
+                                    }
+                                    c
+                                }.get(1_800L, java.util.concurrent.TimeUnit.MILLISECONDS)
+                            }.getOrDefault(0)
+                            if (added > 0) {
+                                Toast.makeText(this, "已接住 $added 项内容", Toast.LENGTH_SHORT).show()
+                                return@setOnDragListener true
+                            }
+                        }
+                    }
+                    false
                 }
+                DragEvent.ACTION_DRAG_ENDED -> {
+                    if (isSelfDragging) {
+                        val ids = lastDraggedIds
+                        lastDraggedIds = emptyList()
+                        isSelfDragging = false
+                        if (event.result && ids.isNotEmpty() && AppPrefs.isConfirmRemoveEnabled(this)) {
+                            ConfirmRemoveActivity.launch(this, ids)
+                        }
+                    }
+                    true
+                }
+                else -> false
             }
-            true
         }
 
         val checkConfirmRemove = findViewById<CheckBox>(R.id.checkConfirmRemove)
         checkConfirmRemove.isChecked = AppPrefs.isConfirmRemoveEnabled(this)
         checkConfirmRemove.setOnCheckedChangeListener { _, checked ->
             AppPrefs.setConfirmRemoveEnabled(this, checked)
+        }
+
+        checkAutoCapture = findViewById(R.id.checkAutoCapturePhotos)
+        checkAutoCapture.isChecked = AppPrefs.isAutoCapturePhotosEnabled(this) &&
+            MediaWatcher.hasReadMediaPermission(this)
+        checkAutoCapture.setOnCheckedChangeListener { _, checked ->
+            if (!checked) {
+                AppPrefs.setAutoCapturePhotosEnabled(this, false)
+                notifyOverlayWatcherChanged()
+            } else if (MediaWatcher.hasReadMediaPermission(this)) {
+                AppPrefs.setAutoCapturePhotosEnabled(this, true)
+                notifyOverlayWatcherChanged()
+            } else {
+                checkAutoCapture.isChecked = false
+                mediaPermissionLauncher.launch(MediaWatcher.requiredPermission())
+            }
         }
 
         findViewById<Button>(R.id.btnClipboard).setOnClickListener {
@@ -182,6 +254,14 @@ class MainActivity : AppCompatActivity() {
         }
         ContextCompat.startForegroundService(this, intent)
         btnToggleOverlay.postDelayed({ updatePermissionUi() }, 300L)
+    }
+
+    private fun notifyOverlayWatcherChanged() {
+        if (!OverlayService.isRunning) return
+        val intent = Intent(this, OverlayService::class.java).apply {
+            action = OverlayService.ACTION_SYNC_WATCHER
+        }
+        startService(intent)
     }
 
     private fun updatePermissionUi() {

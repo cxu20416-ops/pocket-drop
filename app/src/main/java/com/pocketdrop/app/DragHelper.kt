@@ -109,6 +109,27 @@ object DragHelper {
         context.startActivity(chooser)
     }
 
+    /**
+     * Save items dropped onto PocketDrop from another app.
+     * Must be called on a background thread (except reading clipData items on caller).
+     */
+    fun extractDropPayload(context: Context, clipData: ClipData?): Pair<List<Uri>, String?> {
+        if (clipData == null || clipData.itemCount == 0) return emptyList<Uri>() to null
+        val uris = LinkedHashSet<Uri>()
+        val texts = mutableListOf<String>()
+        for (i in 0 until clipData.itemCount) {
+            val ci = clipData.getItemAt(i)
+            val uri = ci.uri
+            if (uri != null) {
+                uris.add(uri)
+            } else {
+                val t = ci.coerceToText(context)?.toString()?.trim()
+                if (!t.isNullOrEmpty()) texts.add(t)
+            }
+        }
+        return uris.toList() to texts.joinToString("\n").takeIf { it.isNotBlank() }
+    }
+
     private fun buildClipData(context: Context, items: List<StashItem>): ClipData? {
         val clipItems = mutableListOf<ClipData.Item>()
         val mimeTypes = mutableListOf<String>()

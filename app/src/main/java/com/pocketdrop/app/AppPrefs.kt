@@ -5,6 +5,7 @@ import android.content.Context
 object AppPrefs {
     private const val PREF_NAME = "pocketdrop_prefs"
     private const val KEY_CONFIRM_REMOVE = "confirm_remove_after_drag"
+    private const val KEY_AUTO_CAPTURE_PHOTOS = "auto_capture_new_photos"
 
     fun isConfirmRemoveEnabled(context: Context): Boolean =
         context.applicationContext
@@ -16,6 +17,19 @@ object AppPrefs {
             .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_CONFIRM_REMOVE, enabled)
+            .apply()
+    }
+
+    fun isAutoCapturePhotosEnabled(context: Context): Boolean =
+        context.applicationContext
+            .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_AUTO_CAPTURE_PHOTOS, false)
+
+    fun setAutoCapturePhotosEnabled(context: Context, enabled: Boolean) {
+        context.applicationContext
+            .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_AUTO_CAPTURE_PHOTOS, enabled)
             .apply()
     }
 }

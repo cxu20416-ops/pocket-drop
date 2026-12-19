@@ -29,10 +29,6 @@ class ClipboardCaptureActivity : AppCompatActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private var handled = false
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-    }
-
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus || handled) return
@@ -61,15 +57,30 @@ class ClipboardCaptureActivity : AppCompatActivity() {
             }
         }
 
+        val clipText = text?.takeIf { it.isNotBlank() }
+        val isImgUrl = uris.isEmpty() && clipText != null && StashRepository.looksLikeImageUrl(clipText)
+        if (isImgUrl) {
+            Toast.makeText(this, "正在从链接下载图片...", Toast.LENGTH_SHORT).show()
+        }
+
         io.execute {
-            val count = when {
-                uris.isNotEmpty() -> StashRepository.addFromUris(this, uris)
-                !text.isNullOrBlank() -> if (StashRepository.addText(this, text)) 1 else 0
-                else -> 0
+            val (count, downloadedImg) = when {
+                uris.isNotEmpty() -> StashRepository.addFromUris(this, uris) to false
+                isImgUrl && clipText != null -> {
+                    val ok = StashRepository.addFromImageUrl(this, clipText)
+                    if (ok) {
+                        1 to true
+                    } else {
+                        (if (StashRepository.addText(this, clipText)) 1 else 0) to false
+                    }
+                }
+                clipText != null -> (if (StashRepository.addText(this, clipText)) 1 else 0) to false
+                else -> 0 to false
             }
             runOnUiThread {
                 if (count > 0) {
-                    Toast.makeText(this, "已从剪贴板放入 ($count 项)", Toast.LENGTH_SHORT).show()
+                    val msg = if (downloadedImg) "已下载图片到随手传" else "已从剪贴板放入 ($count 项)"
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
                     if (Settings.canDrawOverlays(this)) {
                         val svc = Intent(this, OverlayService::class.java).apply {
                             action = OverlayService.ACTION_EXPAND

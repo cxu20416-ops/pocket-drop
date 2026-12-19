@@ -78,6 +78,15 @@
             android:text="拖出成功后弹窗确认是否自动移除"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
+
+        <CheckBox
+            android:id="@+id/checkAutoCapturePhotos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:buttonTint="@color/accent_primary"
+            android:text="小窗开启时自动收入新保存的图片（需相册权限）"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
     </LinearLayout>
 
     <LinearLayout
