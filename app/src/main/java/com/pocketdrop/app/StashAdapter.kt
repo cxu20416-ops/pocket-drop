@@ -86,9 +86,15 @@ class StashAdapter(
         holder.check.setOnCheckedChangeListener(null)
         holder.check.isChecked = isSelected
         holder.check.setOnCheckedChangeListener { _, checked ->
-            if (checked) selectedIds.add(item.id) else selectedIds.remove(item.id)
-            notifyItemChanged(holder.bindingAdapterPosition.takeIf { it >= 0 } ?: position)
+            val pos = holder.bindingAdapterPosition
+            if (pos == RecyclerView.NO_POSITION) return@setOnCheckedChangeListener
+            val target = data[pos]
+            if (checked) selectedIds.add(target.id) else selectedIds.remove(target.id)
+            holder.root.setBackgroundResource(
+                if (checked) R.drawable.bg_item_selected else R.drawable.bg_item
+            )
             onSelectionChanged(selectedIds.size)
+            holder.itemView.post { notifyItemChanged(pos) }
         }
 
         holder.root.setOnClickListener {

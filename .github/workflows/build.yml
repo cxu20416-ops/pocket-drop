@@ -39,7 +39,7 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.5.1-${{ github.run_number }}
-          name: PocketDrop v1.5.1 (#${{ github.run_number }})
+          tag_name: v1.5.2-${{ github.run_number }}
+          name: PocketDrop v1.5.2 (#${{ github.run_number }})
           files: app/build/outputs/apk/debug/app-debug.apk
-          body: 随手传（PocketDrop）v1.5.1：新增官方「应用管理列表」跳转（ACTION_MANAGE_APPLICATIONS_SETTINGS），并保留直达应用详情与系统设置首页兜底。
+          body: 随手传（PocketDrop）v1.5.2：代码审查与精简——补全 MainActivity 分屏拖入官方 requestDragAndDropPermissions 并改为全异步拷贝；删除悬浮窗层无效的反向拖放死代码；修复 0 字节文件与复选框回调异常；分享图片直链自动下载。

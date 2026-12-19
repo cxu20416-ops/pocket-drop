@@ -116,39 +116,63 @@ class MainActivity : AppCompatActivity() {
             }
         )
         recycler.adapter = adapter
-        findViewById<View>(android.R.id.content).setOnDragListener { _, event ->
+        val contentRoot = findViewById<View>(android.R.id.content)
+        contentRoot.setOnDragListener { v, event ->
             when (event.action) {
                 DragEvent.ACTION_DRAG_STARTED -> true
+                DragEvent.ACTION_DRAG_ENTERED -> {
+                    if (!isSelfDragging) v.alpha = 0.9f
+                    true
+                }
+                DragEvent.ACTION_DRAG_EXITED -> {
+                    v.alpha = 1f
+                    true
+                }
                 DragEvent.ACTION_DROP -> {
-                    if (!isSelfDragging) {
-                        val (uris, text) = DragHelper.extractDropPayload(this, event.clipData)
-                        if (uris.isNotEmpty() || !text.isNullOrBlank()) {
-                            val mime = event.clipDescription?.let { d ->
-                                if (d.mimeTypeCount > 0) d.getMimeType(0) else null
+                    v.alpha = 1f
+                    if (isSelfDragging) return@setOnDragListener false
+                    val (uris, text) = DragHelper.extractDropPayload(this, event.clipData)
+                    if (uris.isEmpty() && text.isNullOrBlank()) return@setOnDragListener false
+
+                    val mime = event.clipDescription?.let { d ->
+                        if (d.mimeTypeCount > 0) d.getMimeType(0) else null
+                    }
+                    // Official Android 7.0+ permission grant for cross-app drag-and-drop URIs.
+                    val dropPerms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && uris.isNotEmpty()) {
+                        requestDragAndDropPermissions(event)
+                    } else {
+                        null
+                    }
+                    ioExecutor.execute {
+                        var added = 0
+                        try {
+                            if (uris.isNotEmpty()) {
+                                added += StashRepository.addFromUris(applicationContext, uris, mime)
                             }
-                            val added = runCatching {
-                                ioExecutor.submit<Int> {
-                                    var c = 0
-                                    if (uris.isNotEmpty()) c += StashRepository.addFromUris(this, uris, mime)
-                                    if (!text.isNullOrBlank()) {
-                                        if (StashRepository.looksLikeImageUrl(text) && StashRepository.addFromImageUrl(this, text)) {
-                                            c += 1
-                                        } else if (StashRepository.addText(this, text)) {
-                                            c += 1
-                                        }
-                                    }
-                                    c
-                                }.get(1_800L, java.util.concurrent.TimeUnit.MILLISECONDS)
-                            }.getOrDefault(0)
+                            if (!text.isNullOrBlank()) {
+                                if (StashRepository.looksLikeImageUrl(text) &&
+                                    StashRepository.addFromImageUrl(applicationContext, text)
+                                ) {
+                                    added += 1
+                                } else if (StashRepository.addText(applicationContext, text)) {
+                                    added += 1
+                                }
+                            }
+                        } finally {
+                            runCatching { dropPerms?.release() }
+                        }
+                        runOnUiThread {
                             if (added > 0) {
                                 Toast.makeText(this, "已接住 $added 项内容", Toast.LENGTH_SHORT).show()
-                                return@setOnDragListener true
+                            } else {
+                                Toast.makeText(this, "未读取到可保存的内容", Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
-                    false
+                    true
                 }
                 DragEvent.ACTION_DRAG_ENDED -> {
+                    v.alpha = 1f
                     if (isSelfDragging) {
                         val ids = lastDraggedIds
                         lastDraggedIds = emptyList()

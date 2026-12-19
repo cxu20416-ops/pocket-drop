@@ -98,7 +98,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingBottom="7dp"
-            android:text="拖顶栏移动 · 点图标预览 · 长按拖出 · 可直接拖入"
+            android:text="拖顶栏移动 · 点图标预览 · 长按拖出"
             android:textColor="@color/text_muted"
             android:textSize="10.5sp" />
 

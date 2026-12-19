@@ -210,7 +210,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:gravity="center"
-            android:text="暂存区是空的\n从其他应用分享、读取剪贴板，或点「+ 文件」"
+            android:text="暂存区是空的\n分享进来、读取剪贴板，或分屏直接拖到这里"
             android:textColor="@color/text_hint"
             android:textSize="14sp" />
     </FrameLayout>

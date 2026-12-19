@@ -59,15 +59,24 @@ class ShareReceiverActivity : AppCompatActivity() {
 
         executor.execute {
             var count = 0
+            var downloadedImg = false
             if (uris.isNotEmpty()) {
-                count += StashRepository.addFromUris(this, uris.toList(), mime)
+                count += StashRepository.addFromUris(applicationContext, uris.toList(), mime)
             } else if (!sharedText.isNullOrBlank()) {
-                if (StashRepository.addText(this, sharedText)) count += 1
+                if (StashRepository.looksLikeImageUrl(sharedText) &&
+                    StashRepository.addFromImageUrl(applicationContext, sharedText)
+                ) {
+                    count += 1
+                    downloadedImg = true
+                } else if (StashRepository.addText(applicationContext, sharedText)) {
+                    count += 1
+                }
             }
 
             runOnUiThread {
                 if (count > 0) {
-                    Toast.makeText(this, "已放入随手传 ($count 项)", Toast.LENGTH_SHORT).show()
+                    val msg = if (downloadedImg) "已下载图片到随手传" else "已放入随手传 ($count 项)"
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
                     if (Settings.canDrawOverlays(this)) {
                         val svc = Intent(this, OverlayService::class.java).apply {
                             this.action = OverlayService.ACTION_EXPAND

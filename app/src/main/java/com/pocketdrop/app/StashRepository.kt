@@ -141,7 +141,10 @@ object StashRepository {
                     }
                 }
 
-                if (totalBytes == 0L && !dest.exists()) continue
+                if (totalBytes == 0L) {
+                    dest.delete()
+                    continue
+                }
 
                 added.add(
                     StashItem(
