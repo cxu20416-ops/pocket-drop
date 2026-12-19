@@ -190,7 +190,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnGrantOverlay.setOnClickListener { openOverlaySettings() }
-        btnOpenAppInfo.setOnClickListener { openAppInfoSettings() }
+        btnOpenAppInfo.setOnClickListener { openAppManagementSettings() }
         btnToggleOverlay.setOnClickListener {
             if (OverlayService.isRunning) {
                 startService(Intent(this, OverlayService::class.java).apply {
@@ -235,46 +235,70 @@ class MainActivity : AppCompatActivity() {
     private fun openOverlaySettings() {
         val intent = Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:$packageName")
-        )
+            Uri.fromParts("package", packageName, null)
+        ).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+        }
         runCatching {
             overlayPermissionLauncher.launch(intent)
         }.onFailure {
-            Toast.makeText(this, "当前系统不支持直接打开悬浮窗开关，已为你跳转应用信息", Toast.LENGTH_LONG).show()
-            openAppInfoSettings()
+            Toast.makeText(this, "无法直达悬浮窗页，已为你打开应用管理列表", Toast.LENGTH_LONG).show()
+            openAppManagementSettings()
+        }
+    }
+
+    /** Official broad jump: opens system App Management list so user can pick this app manually. */
+    private fun openAppManagementSettings() {
+        val listIntent = Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching {
+            startActivity(listIntent)
+            Toast.makeText(this, "请在列表中找到「随手传」点进去设置", Toast.LENGTH_LONG).show()
+        }.onFailure {
+            // Final fallback: system Settings root.
+            runCatching {
+                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                Toast.makeText(this, "请打开「应用管理 → 随手传」", Toast.LENGTH_LONG).show()
+            }.onFailure {
+                Toast.makeText(this, "无法打开系统设置，请手动前往设置 → 应用管理 → 随手传", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
     private fun openAppInfoSettings() {
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.parse("package:$packageName")
-        )
+            Uri.fromParts("package", packageName, null)
+        ).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         runCatching {
             startActivity(intent)
         }.onFailure {
-            Toast.makeText(this, "无法打开应用信息，请手动在系统设置中找到「随手传」", Toast.LENGTH_LONG).show()
+            openAppManagementSettings()
         }
     }
 
     private fun showRestrictedSettingsDialog() {
         val tip = buildString {
-            append("检测到悬浮窗权限仍未开启。如果刚才看到开关呈灰色或提示「受限制的设置 / 不被允许」，请按以下步骤解除：\n\n")
-            append("1. 点击下方「去应用信息」\n")
+            append("检测到悬浮窗权限仍未开启。如果开关呈灰色、被拦截或跳转页面不对，建议直接打开「应用管理」手动找到「随手传」：\n\n")
+            append("1. 进入「应用管理 → 随手传」（应用详情 / 应用信息）\n")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                append("2. 点右上角「⋮」→ 选择「允许受限制的设置」\n")
+                append("2. 点右上角「⋮」→「允许受限制的设置」（如有）\n")
             } else {
                 append("2. 打开「权限管理」→ 允许「悬浮窗 / 后台弹出界面」\n")
             }
-            append("3. 返回随手传，再点「授权悬浮窗」开启即可\n\n")
-            append("注：部分国产系统（小米 / OPPO / vivo / 荣耀）还需在应用信息里关闭省电限制。")
+            append("3. 返回随手传，再点「授权悬浮窗」开启即可")
         }
         AlertDialog.Builder(this)
             .setTitle("悬浮窗权限受限？")
             .setMessage(tip)
-            .setPositiveButton("去应用信息") { _, _ -> openAppInfoSettings() }
-            .setNeutralButton("重试授权") { _, _ -> openOverlaySettings() }
-            .setNegativeButton("稍后再说", null)
+            .setPositiveButton("打开应用管理") { _, _ -> openAppManagementSettings() }
+            .setNeutralButton("直达应用详情") { _, _ -> openAppInfoSettings() }
+            .setNegativeButton("重试悬浮窗") { _, _ -> openOverlaySettings() }
             .show()
     }
 

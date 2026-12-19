@@ -63,7 +63,7 @@
                 android:layout_marginHorizontal="2dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_button"
-                android:text="应用信息"
+                android:text="应用管理"
                 android:textAllCaps="false"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp" />
@@ -90,7 +90,7 @@
             android:lineSpacingExtra="2dp"
             android:paddingHorizontal="10dp"
             android:paddingVertical="8dp"
-            android:text="受限/灰显解决方法：\n1. 点「应用信息」→ 右上角「⋮」→「允许受限制的设置」\n2. 返回再点「授权悬浮窗」开启\n3. 小米/OPPO/vivo/荣耀请在权限管理中同时允许「悬浮窗 / 后台弹出界面」"
+            android:text="受限/灰显解决方法：\n1. 点「应用管理」→ 找到「随手传」→ 点进去（部分系统叫应用详情/应用信息）\n2. 右上角「⋮」→「允许受限制的设置」，再回来点「授权悬浮窗」\n3. 小米/OPPO/vivo/荣耀请在权限管理中同时允许「悬浮窗 / 后台弹出界面」"
             android:textColor="@color/text_secondary"
             android:textSize="11sp"
             android:visibility="gone" />

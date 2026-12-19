@@ -39,7 +39,7 @@ jobs:
         if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.5.0-${{ github.run_number }}
-          name: PocketDrop v1.5.0 (#${{ github.run_number }})
+          tag_name: v1.5.1-${{ github.run_number }}
+          name: PocketDrop v1.5.1 (#${{ github.run_number }})
           files: app/build/outputs/apk/debug/app-debug.apk
-          body: 随手传（PocketDrop）v1.5.0：新增悬浮窗「受限制的设置 / 不被允许」自动检测、一键跳转应用信息、分步解锁指引与国产系统权限提示。
+          body: 随手传（PocketDrop）v1.5.1：新增官方「应用管理列表」跳转（ACTION_MANAGE_APPLICATIONS_SETTINGS），并保留直达应用详情与系统设置首页兜底。
