@@ -6,22 +6,19 @@
     android:orientation="vertical"
     android:padding="16dp">
 
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="随手传 · 跨应用文件中转站"
-        android:textColor="@color/text_primary"
-        android:textSize="22sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="任意应用点「分享 → 放入随手传」；点缩略图可预览；长按文件（或勾选多选后长按）即可跨应用拖出。"
-        android:textColor="@color/text_secondary"
-        android:textSize="13sp" />
-
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical">
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:text="随手传" android:textColor="@color/text_primary" android:textSize="24sp" android:textStyle="bold"/>
+        <TextView android:id="@+id/undo" android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:gravity="center" android:text="撤销删除" android:paddingHorizontal="8dp" android:textColor="@color/accent_primary"/>
+        <TextView android:id="@+id/quickToggle" android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:gravity="center" android:paddingHorizontal="8dp" android:textColor="@color/accent_primary"/>
+        <TextView android:id="@+id/settings" android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:gravity="center" android:text="设置" android:paddingHorizontal="8dp" android:textColor="@color/text_primary"/>
+    </LinearLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp"
+        android:textColor="@color/text_secondary" android:text="拖到红球暂存 · 长按拖出 · 双击复制 · 点图标预览"/>
+    <ScrollView android:id="@+id/options" android:layout_width="match_parent" android:layout_height="wrap_content">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -114,11 +111,16 @@
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
     </LinearLayout>
-
+    </ScrollView>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:gravity="center_vertical">
+        <EditText android:id="@+id/search" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:singleLine="true" android:hint="搜索名称或正文" android:textSize="14sp" android:inputType="text" />
+        <Spinner android:id="@+id/category" android:layout_width="110dp" android:layout_height="match_parent"/>
+    </LinearLayout>
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="6dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 

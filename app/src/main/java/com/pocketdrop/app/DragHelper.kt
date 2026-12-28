@@ -33,7 +33,7 @@ object DragHelper {
         val shadow = BadgeDragShadowBuilder(sourceView, label, items.size)
         val flags = View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ
 
-        val started = sourceView.startDragAndDrop(clip, shadow, null, flags)
+        val started = runCatching { sourceView.startDragAndDrop(clip, shadow, null, flags) }.getOrDefault(false)
         if (!started) {
             Toast.makeText(context, "当前系统限制悬浮窗直拖，请点「分享」或分屏拖出", Toast.LENGTH_LONG).show()
         }
@@ -92,6 +92,7 @@ object DragHelper {
                 Intent(Intent.ACTION_SEND_MULTIPLE).apply {
                     type = commonMime
                     putParcelableArrayListExtra(Intent.EXTRA_STREAM, fileUris)
+                    if (texts.isNotEmpty()) putStringArrayListExtra(Intent.EXTRA_TEXT, ArrayList(texts))
                     clipData = clip
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
@@ -106,28 +107,7 @@ object DragHelper {
         val chooser = Intent.createChooser(intent, "发送到目标应用").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(chooser)
-    }
-
-    /**
-     * Save items dropped onto PocketDrop from another app.
-     * Must be called on a background thread (except reading clipData items on caller).
-     */
-    fun extractDropPayload(context: Context, clipData: ClipData?): Pair<List<Uri>, String?> {
-        if (clipData == null || clipData.itemCount == 0) return emptyList<Uri>() to null
-        val uris = LinkedHashSet<Uri>()
-        val texts = mutableListOf<String>()
-        for (i in 0 until clipData.itemCount) {
-            val ci = clipData.getItemAt(i)
-            val uri = ci.uri
-            if (uri != null) {
-                uris.add(uri)
-            } else {
-                val t = ci.coerceToText(context)?.toString()?.trim()
-                if (!t.isNullOrEmpty()) texts.add(t)
-            }
-        }
-        return uris.toList() to texts.joinToString("\n").takeIf { it.isNotBlank() }
+        runCatching { context.startActivity(chooser) }.onFailure { context.tip("无法分享，请减少选择数量") }
     }
 
     private fun buildClipData(context: Context, items: List<StashItem>): ClipData? {
@@ -147,8 +127,7 @@ object DragHelper {
         }
 
         if (clipItems.isEmpty()) return null
-        val commonMime = commonMimeType(mimeTypes)
-        val desc = ClipDescription("PocketDrop", arrayOf(commonMime))
+        val desc = ClipDescription(DropTarget.session, mimeTypes.distinct().toTypedArray())
         val clip = ClipData(desc, clipItems[0])
         for (i in 1 until clipItems.size) {
             clip.addItem(clipItems[i])

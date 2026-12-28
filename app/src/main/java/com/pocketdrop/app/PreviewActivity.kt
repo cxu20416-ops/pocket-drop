@@ -38,8 +38,12 @@ class PreviewActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_preview)
 
+        val metrics = resources.displayMetrics
+        val preview = findViewById<ImageView>(R.id.previewImage).parent as View
+        preview.layoutParams.height = minOf(preview.layoutParams.height,
+            (metrics.heightPixels - 245 * metrics.density).toInt().coerceAtLeast(80))
         val itemId = intent.getStringExtra(EXTRA_ITEM_ID)
-        val item = StashRepository.list(this).firstOrNull { it.id == itemId }
+        val item = StashRepository.list().firstOrNull { it.id == itemId }
         if (item == null) {
             Toast.makeText(this, "文件已不存在", Toast.LENGTH_SHORT).show()
             finish()
@@ -50,6 +54,24 @@ class PreviewActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.previewMeta).text = "${item.formattedSize()} · ${item.mimeType}"
         findViewById<View>(R.id.btnPreviewClose).setOnClickListener { finish() }
 
+        findViewById<TextView>(R.id.pin).apply {
+            text = if (item.pinned) "取消收藏" else "收藏置顶"
+            setOnClickListener {
+                StashRepository.pin(this@PreviewActivity, item.id)
+                finish()
+            }
+        }
+        val action = findViewById<TextView>(R.id.recognize)
+        if (item.isImage) {
+            action.visibility = View.VISIBLE
+            action.isEnabled = false
+        } else if (item.textContent?.startsWith("https://", true) == true) {
+            action.visibility = View.VISIBLE
+            action.text = "尝试下载图片"
+            action.setOnClickListener {
+                Imports.receive(this, Incoming(texts = listOf(item.textContent), fetch = true))
+            }
+        }
         val btnPrimary = findViewById<Button>(R.id.btnPreviewPrimary)
         findViewById<Button>(R.id.btnPreviewShare).setOnClickListener {
             DragHelper.shareItems(this, listOf(item))
@@ -92,7 +114,11 @@ class PreviewActivity : AppCompatActivity() {
                             )
                         }.getOrNull()
                         runOnUiThread {
-                            if (bmp != null) iv.setImageBitmap(bmp)
+                            if (bmp != null && !isDestroyed) {
+                                iv.setImageBitmap(bmp)
+                                action.isEnabled = true
+                                action.setOnClickListener { recognize(action, bmp) }
+                            }
                         }
                     }
                 }
@@ -134,6 +160,29 @@ class PreviewActivity : AppCompatActivity() {
                 btnPrimary.setOnClickListener { openExternal(item) }
             }
         }
+    }
+
+    private fun recognize(button: TextView, bitmap: android.graphics.Bitmap) {
+        button.isEnabled = false
+        button.text = "识别中…"
+        val client = com.google.mlkit.vision.text.TextRecognition.getClient(
+            com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions.Builder().build())
+        client.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bitmap, 0))
+            .addOnCompleteListener { result ->
+                client.close()
+                if (isDestroyed || isFinishing) return@addOnCompleteListener
+                button.isEnabled = true
+                button.text = "识别文字"
+                val text = if (result.isSuccessful) result.result.text.trim() else ""
+                if (text.isEmpty()) tip("未识别到文字，请尝试更清晰的图片")
+                else androidx.appcompat.app.AlertDialog.Builder(this).setTitle("识别结果")
+                    .setMessage(text).setPositiveButton("暂存文字") { _, _ ->
+                        Imports.receive(this, Incoming(texts = listOf(text)), silent = true) {
+                            tip("文字已暂存，可长按拖出")
+                            finish()
+                        }
+                    }.setNegativeButton("取消", null).show()
+            }
     }
 
     private fun openExternal(item: StashItem) {

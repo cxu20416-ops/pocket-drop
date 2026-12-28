@@ -32,4 +32,13 @@ object AppPrefs {
             .putBoolean(KEY_AUTO_CAPTURE_PHOTOS, enabled)
             .apply()
     }
+
+    private fun prefs(c: Context) = c.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    fun edge(c: Context) = prefs(c).getBoolean("edge", true)
+    fun ttl(c: Context) = prefs(c).getLong("ttl", 0)
+    fun hidden(c: Context) = prefs(c).getStringSet("hidden", emptySet()).orEmpty()
+    fun update(c: Context, edge: Boolean, ttl: Long, hidden: Set<String>) {
+        prefs(c).edit().putBoolean("edge", edge).putLong("ttl", ttl).putStringSet("hidden", hidden).apply()
+        StashRepository.schedule(c)
+    }
 }

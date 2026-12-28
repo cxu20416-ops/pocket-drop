@@ -18,9 +18,10 @@ class ConfirmRemoveActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_IDS = "item_ids"
 
-        fun launch(context: Context, itemIds: List<String>) {
+        fun launch(context: Context, itemIds: List<String>, clearing: Boolean = false) {
             if (itemIds.isEmpty()) return
             val intent = Intent(context, ConfirmRemoveActivity::class.java).apply {
+                putExtra("clear", clearing)
                 putStringArrayListExtra(EXTRA_IDS, ArrayList(itemIds))
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -36,6 +37,7 @@ class ConfirmRemoveActivity : AppCompatActivity() {
             return
         }
 
+        val clear = intent.getBooleanExtra("clear", false)
         val dontAsk = CheckBox(this).apply {
             text = "以后拖出后不再询问"
             textSize = 13f
@@ -46,16 +48,16 @@ class ConfirmRemoveActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             val pad = (16 * resources.displayMetrics.density).toInt()
             setPadding(pad, 0, pad, 0)
-            addView(dontAsk)
+            if (!clear) addView(dontAsk)
         }
 
         AlertDialog.Builder(this)
-            .setTitle("拖出完成")
-            .setMessage("已成功拖出 ${ids.size} 项内容，是否从暂存区移除？")
+            .setTitle(if (clear) "清空列表" else "拖出完成")
+            .setMessage(if (clear) "移除当前列表中 ${ids.size} 项内容？15 秒内可撤销。" else "目标应用已接收 ${ids.size} 项内容，是否从暂存区移除？")
             .setView(box)
             .setPositiveButton("移除") { _, _ ->
                 if (dontAsk.isChecked) AppPrefs.setConfirmRemoveEnabled(this, false)
-                for (id in ids) StashRepository.remove(this, id)
+                StashRepository.removeMany(this, ids)
                 Toast.makeText(this, "已移除 ${ids.size} 项", Toast.LENGTH_SHORT).show()
                 finish()
             }

@@ -10,7 +10,8 @@ data class StashItem(
     val storedFileName: String? = null,
     val textContent: String? = null,
     val sizeBytes: Long = 0L,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val pinned: Boolean = false
 ) {
     val isText: Boolean get() = kind == KIND_TEXT
     val isImage: Boolean get() = !isText && mimeType.startsWith("image/", ignoreCase = true)

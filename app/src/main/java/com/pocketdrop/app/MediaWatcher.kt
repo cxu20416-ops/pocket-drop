@@ -23,12 +23,15 @@ class MediaWatcher(
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
-    private var registered = false
-    private var startSec = 0L
-    private var lastId = -1L
+    @Volatile private var registered = false
+    @Volatile private var startSec = 0L
+    private var retries = 0
+    private var importing = false
+    private var dirty = false
+    @Volatile private var lastId = -1L
 
     private val checkRunnable = Runnable {
-        io.execute { queryNewImages() }
+        if (importing) dirty = true else if (registered) io.execute { queryNewImages() }
     }
 
     private val observer = object : ContentObserver(mainHandler) {
@@ -41,7 +44,7 @@ class MediaWatcher(
     fun start() {
         if (registered || !hasReadMediaPermission(context)) return
         startSec = System.currentTimeMillis() / 1000L
-        lastId = queryLatestId()
+        io.execute { lastId = queryLatestId() }
         runCatching {
             context.contentResolver.registerContentObserver(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
@@ -115,15 +118,26 @@ class MediaWatcher(
                 }
             }
 
-            if (maxSeen > lastId) lastId = maxSeen
-            if (uris.isNotEmpty()) {
-                val added = StashRepository.addFromUris(context, uris, "image/*")
-                if (added > 0) {
-                    mainHandler.post { onCaptured(added) }
+            if (uris.isNotEmpty() && registered) {
+                val newest = maxSeen
+                mainHandler.post {
+                    if (!registered) return@post
+                    if (importing) { dirty = true; return@post }
+                    importing = true
+                    Imports.receive(context, Incoming(uris, mime = "image/*"), silent = true) { added ->
+                        importing = false
+                        if (!registered) return@receive
+                        if (added == uris.size || retries++ >= 3) {
+                            lastId = maxOf(lastId, newest)
+                            retries = 0
+                            if (added > 0) onCaptured(added)
+                            if (dirty) { dirty = false; mainHandler.post(checkRunnable) }
+                        } else mainHandler.postDelayed(checkRunnable, 1600)
+                    }
                 }
             }
         } catch (_: Exception) {
-            // Ignore transient MediaStore errors on older ROMs.
+            android.util.Log.w("PocketDrop", "MediaStore query unavailable")
         }
     }
 

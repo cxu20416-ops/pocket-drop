@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.DragEvent
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
@@ -19,7 +18,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
@@ -35,10 +33,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: StashAdapter
 
     private lateinit var checkAutoCapture: CheckBox
-    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private lateinit var tools: ShelfTools
     private val stashListener: () -> Unit = { refreshList() }
     private var lastDraggedIds: List<String> = emptyList()
-    private var isSelfDragging = false
+
 
     private val overlayPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -74,17 +72,18 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNullOrEmpty()) return@registerForActivityResult
-        ioExecutor.execute {
-            val added = StashRepository.addFromUris(this, uris)
-            runOnUiThread {
-                Toast.makeText(this, "已添加 $added 个文件", Toast.LENGTH_SHORT).show()
-            }
-        }
+        Imports.receive(this, Incoming(uris))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { view, insets ->
+            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
 
         tvPermissionStatus = findViewById(R.id.tvPermissionStatus)
         tvOverlayTip = findViewById(R.id.tvOverlayTip)
@@ -107,84 +106,17 @@ class MainActivity : AppCompatActivity() {
             },
             onDelete = { item -> StashRepository.remove(this, item.id) },
             onDragInitiated = { view, batch ->
-                isSelfDragging = true
-                if (DragHelper.startCrossAppDrag(view, batch)) {
-                    lastDraggedIds = batch.map { it.id }
-                } else {
-                    isSelfDragging = false
-                }
+                if (DragHelper.startCrossAppDrag(view, batch)) lastDraggedIds = batch.map { it.id }
             }
         )
         recycler.adapter = adapter
-        val contentRoot = findViewById<View>(android.R.id.content)
-        contentRoot.setOnDragListener { v, event ->
-            when (event.action) {
-                DragEvent.ACTION_DRAG_STARTED -> true
-                DragEvent.ACTION_DRAG_ENTERED -> {
-                    if (!isSelfDragging) v.alpha = 0.9f
-                    true
-                }
-                DragEvent.ACTION_DRAG_EXITED -> {
-                    v.alpha = 1f
-                    true
-                }
-                DragEvent.ACTION_DROP -> {
-                    v.alpha = 1f
-                    if (isSelfDragging) return@setOnDragListener false
-                    val (uris, text) = DragHelper.extractDropPayload(this, event.clipData)
-                    if (uris.isEmpty() && text.isNullOrBlank()) return@setOnDragListener false
-
-                    val mime = event.clipDescription?.let { d ->
-                        if (d.mimeTypeCount > 0) d.getMimeType(0) else null
-                    }
-                    // Official Android 7.0+ permission grant for cross-app drag-and-drop URIs.
-                    val dropPerms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && uris.isNotEmpty()) {
-                        requestDragAndDropPermissions(event)
-                    } else {
-                        null
-                    }
-                    ioExecutor.execute {
-                        var added = 0
-                        try {
-                            if (uris.isNotEmpty()) {
-                                added += StashRepository.addFromUris(applicationContext, uris, mime)
-                            }
-                            if (!text.isNullOrBlank()) {
-                                if (StashRepository.looksLikeImageUrl(text) &&
-                                    StashRepository.addFromImageUrl(applicationContext, text)
-                                ) {
-                                    added += 1
-                                } else if (StashRepository.addText(applicationContext, text)) {
-                                    added += 1
-                                }
-                            }
-                        } finally {
-                            runCatching { dropPerms?.release() }
-                        }
-                        runOnUiThread {
-                            if (added > 0) {
-                                Toast.makeText(this, "已接住 $added 项内容", Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(this, "未读取到可保存的内容", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }
-                    true
-                }
-                DragEvent.ACTION_DRAG_ENDED -> {
-                    v.alpha = 1f
-                    if (isSelfDragging) {
-                        val ids = lastDraggedIds
-                        lastDraggedIds = emptyList()
-                        isSelfDragging = false
-                        if (event.result && ids.isNotEmpty() && AppPrefs.isConfirmRemoveEnabled(this)) {
-                            ConfirmRemoveActivity.launch(this, ids)
-                        }
-                    }
-                    true
-                }
-                else -> false
-            }
+        tools = ShelfTools(this, ::refreshList)
+        DropTarget.attach(this)
+        DropTarget.bind(findViewById(android.R.id.content)) { accepted ->
+            val ids = lastDraggedIds
+            lastDraggedIds = emptyList()
+            if (accepted && ids.isNotEmpty() && AppPrefs.isConfirmRemoveEnabled(this))
+                ConfirmRemoveActivity.launch(this, ids)
         }
 
         val checkConfirmRemove = findViewById<CheckBox>(R.id.checkConfirmRemove)
@@ -235,7 +167,7 @@ class MainActivity : AppCompatActivity() {
             DragHelper.shareItems(this, chosen)
         }
         findViewById<Button>(R.id.btnClearAll).setOnClickListener {
-            StashRepository.clear(this)
+            ConfirmRemoveActivity.launch(this, adapter.getAllItems().map { it.id }, true)
         }
 
         StashRepository.addListener(stashListener)
@@ -245,6 +177,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        DropTarget.attach(this)
+        StashRepository.cleanup(this)
         updatePermissionUi()
         refreshList()
     }
@@ -252,7 +186,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         StashRepository.removeListener(stashListener)
         adapter.release()
-        ioExecutor.shutdown()
+
         super.onDestroy()
     }
 
@@ -370,6 +304,10 @@ class MainActivity : AppCompatActivity() {
         } else {
             "悬浮窗权限：未授权（开启后可从分享自动弹出小窗）"
         }
+        findViewById<TextView>(R.id.quickToggle).apply {
+            text = if (OverlayService.isRunning) "关小窗" else "开小窗"
+            setOnClickListener { btnToggleOverlay.performClick() }
+        }
         btnGrantOverlay.visibility = if (granted) View.GONE else View.VISIBLE
         btnOpenAppInfo.visibility = if (granted) View.GONE else View.VISIBLE
         tvOverlayTip.visibility = if (granted) View.GONE else View.VISIBLE
@@ -377,7 +315,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshList() {
-        val items = StashRepository.list(this)
+        val items = tools.filter(StashRepository.list())
         tvCount.text = "暂存区（${items.size} 项）"
         tvEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         adapter.submitList(items)

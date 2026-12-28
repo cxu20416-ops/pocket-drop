@@ -15,7 +15,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.view.ContextThemeWrapper
-import android.view.DragEvent
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -62,21 +61,18 @@ class OverlayService : Service() {
 
     private var bubbleAdded = false
     private var panelAdded = false
-    private var lastNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
     private var lastDraggedIds: List<String> = emptyList()
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val restoreAlphaRunnable = Runnable {
-        if (panelAdded) panelView.alpha = 1f
-        lastDraggedIds = emptyList()
-    }
+    private val visibilityPolicy by lazy { VisibilityPolicy(this) { hide ->
+        listOf(bubbleView, panelView).forEach { it.visibility = if (hide) View.INVISIBLE else View.VISIBLE }
+    } }
 
     private val stashListener: () -> Unit = { refreshData() }
 
     override fun onCreate() {
         super.onCreate()
         isRunning = true
-        lastNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         startForegroundCompat()
@@ -95,20 +91,15 @@ class OverlayService : Service() {
         initPanelView()
         StashRepository.addListener(stashListener)
         refreshData()
+        visibilityPolicy.start()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val nightMode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        if (nightMode == lastNightMode || !Settings.canDrawOverlays(this)) return
-        lastNightMode = nightMode
-
+        if (!Settings.canDrawOverlays(this) || !::adapter.isInitialized) return
+        lastDraggedIds = emptyList()
         val wasPanel = panelAdded
         val wasBubble = bubbleAdded
-        val oldBubbleX = if (::bubbleParams.isInitialized) bubbleParams.x else null
-        val oldBubbleY = if (::bubbleParams.isInitialized) bubbleParams.y else null
-        val oldPanelX = if (::panelParams.isInitialized) panelParams.x else null
-        val oldPanelY = if (::panelParams.isInitialized) panelParams.y else null
 
         if (bubbleAdded) {
             runCatching { windowManager.removeView(bubbleView) }
@@ -122,14 +113,7 @@ class OverlayService : Service() {
 
         initBubbleView()
         initPanelView()
-        if (oldBubbleX != null && oldBubbleY != null) {
-            bubbleParams.x = oldBubbleX
-            bubbleParams.y = oldBubbleY
-        }
-        if (oldPanelX != null && oldPanelY != null) {
-            panelParams.x = oldPanelX
-            panelParams.y = oldPanelY
-        }
+        visibilityPolicy.start()
         if (wasPanel) showPanel() else if (wasBubble) showBubble()
     }
 
@@ -145,7 +129,11 @@ class OverlayService : Service() {
                 return START_NOT_STICKY
             }
 
-            ACTION_SYNC_WATCHER -> syncMediaWatcher()
+            ACTION_SYNC_WATCHER -> {
+                syncMediaWatcher()
+                visibilityPolicy.start()
+                if (bubbleAdded) restBubble()
+            }
             ACTION_EXPAND -> showPanel()
             else -> showBubble()
         }
@@ -156,7 +144,8 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         isRunning = false
-        mainHandler.removeCallbacks(restoreAlphaRunnable)
+        mainHandler.removeCallbacksAndMessages(null)
+        visibilityPolicy.stop()
         StashRepository.removeListener(stashListener)
         if (::mediaWatcher.isInitialized) mediaWatcher.release()
         if (::adapter.isInitialized) adapter.release()
@@ -244,16 +233,50 @@ class OverlayService : Service() {
         }
     }
 
+    private fun move(view: View, params: WindowManager.LayoutParams) {
+        if (!view.isAttachedToWindow) return
+        try {
+            windowManager.updateViewLayout(view, params)
+        } catch (e: RuntimeException) {
+            android.util.Log.w("PocketDrop", "Window unavailable", e)
+            stopSelf()
+        }
+    }
+
+    private fun revealBubble() {
+        if (!bubbleAdded) return
+        val max = (resources.displayMetrics.widthPixels - bubbleParams.width).coerceAtLeast(0)
+        bubbleParams.x = bubbleParams.x.coerceIn(0, max)
+        move(bubbleView, bubbleParams)
+        BubbleMotion.reveal(bubbleView)
+    }
+
+    private fun restBubble() {
+        if (!bubbleAdded) return
+        val screen = resources.displayMetrics.widthPixels
+        val offset = if (AppPrefs.edge(this)) bubbleParams.width / 2 else 0
+        bubbleParams.x = if (bubbleParams.x < screen / 2 - bubbleParams.width / 2) -offset
+            else screen - bubbleParams.width + offset
+        move(bubbleView, bubbleParams)
+        BubbleMotion.rest(bubbleView)
+    }
+
     private fun initBubbleView() {
         bubbleView = themedInflater().inflate(R.layout.overlay_bubble, null)
         bubbleBadge = bubbleView.findViewById(R.id.bubbleBadge)
 
         val dm = resources.displayMetrics
         bubbleParams = baseLayoutParams().apply {
-            x = dm.widthPixels - (68 * dm.density).toInt()
+            width = (84 * dm.density).toInt()
+            height = width
+            flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            x = dm.widthPixels - width
             y = (dm.heightPixels * 0.35f).toInt()
         }
 
+        DropTarget.bind(bubbleView, bubble = true, onDrag = { active ->
+            if (active) revealBubble() else restBubble()
+        })
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         var startX = 0
         var startY = 0
@@ -264,6 +287,7 @@ class OverlayService : Service() {
         bubbleView.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    revealBubble()
                     startX = bubbleParams.x
                     startY = bubbleParams.y
                     downRawX = event.rawX
@@ -279,9 +303,9 @@ class OverlayService : Service() {
                         dragged = true
                     }
                     if (dragged) {
-                        bubbleParams.x = (startX + dx).coerceIn(0, dm.widthPixels - (56 * dm.density).toInt())
-                        bubbleParams.y = (startY + dy).coerceIn(0, dm.heightPixels - (64 * dm.density).toInt())
-                        if (bubbleAdded) windowManager.updateViewLayout(bubbleView, bubbleParams)
+                        bubbleParams.x = (startX + dx).coerceIn(0, (dm.widthPixels - bubbleParams.width).coerceAtLeast(0))
+                        bubbleParams.y = (startY + dy).coerceIn(0, (dm.heightPixels - bubbleParams.height).coerceAtLeast(0))
+                        if (bubbleAdded) move(bubbleView, bubbleParams)
                     }
                     true
                 }
@@ -292,15 +316,17 @@ class OverlayService : Service() {
                     } else {
                         val center = bubbleParams.x + (32 * dm.density).toInt()
                         bubbleParams.x = if (center < dm.widthPixels / 2) {
-                            (8 * dm.density).toInt()
+                            0
                         } else {
-                            dm.widthPixels - (72 * dm.density).toInt()
+                            dm.widthPixels - bubbleParams.width
                         }
-                        if (bubbleAdded) windowManager.updateViewLayout(bubbleView, bubbleParams)
+                        if (bubbleAdded) move(bubbleView, bubbleParams)
                     }
+                    if (bubbleAdded) restBubble()
                     true
                 }
 
+                MotionEvent.ACTION_CANCEL -> { restBubble(); true }
                 else -> false
             }
         }
@@ -314,11 +340,14 @@ class OverlayService : Service() {
         btnPanelShare = panelView.findViewById(R.id.btnPanelShare)
 
         val dm = resources.displayMetrics
-        val panelWidthPx = (304 * dm.density).toInt()
+        val panelWidthPx = minOf(dm.widthPixels, (304 * dm.density).toInt())
+        val box = panelView.findViewById<View>(R.id.panelListBox)
+        box.layoutParams.height = minOf((244 * dm.density).toInt(),
+            (dm.heightPixels - 222 * dm.density).toInt().coerceAtLeast(80))
         panelParams = baseLayoutParams().apply {
             width = panelWidthPx
             x = ((dm.widthPixels - panelWidthPx) / 2).coerceAtLeast(0)
-            y = (dm.heightPixels * 0.2f).toInt()
+            y = (dm.heightPixels * 0.2f).toInt().coerceAtMost((dm.heightPixels - box.layoutParams.height - 185 * dm.density).toInt().coerceAtLeast(0))
         }
 
         val recycler = panelView.findViewById<RecyclerView>(R.id.panelRecycler)
@@ -336,25 +365,19 @@ class OverlayService : Service() {
                 if (started) {
                     lastDraggedIds = batch.map { it.id }
                     panelView.alpha = 0.22f
-                    mainHandler.removeCallbacks(restoreAlphaRunnable)
-                    mainHandler.postDelayed(restoreAlphaRunnable, 8_000L)
                 }
             }
         )
         recycler.adapter = adapter
-
-        // Restore panel opacity and confirm removal after an outgoing drag finishes.
-        panelView.setOnDragListener { _, event ->
-            if (event.action == DragEvent.ACTION_DRAG_ENDED) {
-                mainHandler.removeCallbacks(restoreAlphaRunnable)
-                panelView.alpha = 1f
-                val ids = lastDraggedIds
-                lastDraggedIds = emptyList()
-                if (event.result && ids.isNotEmpty() && AppPrefs.isConfirmRemoveEnabled(this)) {
+        DropTarget.bind(panelView) { accepted ->
+            val ids = lastDraggedIds
+            lastDraggedIds = emptyList()
+            if (accepted && ids.isNotEmpty() && AppPrefs.isConfirmRemoveEnabled(this)) {
+                mainHandler.post {
+                    if (panelAdded) showBubble()
                     ConfirmRemoveActivity.launch(this, ids)
                 }
             }
-            true
         }
 
         val header = panelView.findViewById<View>(R.id.panelHeader)
@@ -376,8 +399,8 @@ class OverlayService : Service() {
                     panelParams.x = (startX + (event.rawX - downRawX).toInt())
                         .coerceIn(0, (dm.widthPixels - panelWidthPx).coerceAtLeast(0))
                     panelParams.y = (startY + (event.rawY - downRawY).toInt())
-                        .coerceIn(0, (dm.heightPixels - (160 * dm.density).toInt()).coerceAtLeast(0))
-                    if (panelAdded) windowManager.updateViewLayout(panelView, panelParams)
+                        .coerceIn(0, (dm.heightPixels - panelView.height).coerceAtLeast(0))
+                    if (panelAdded) move(panelView, panelParams)
                     true
                 }
 
@@ -400,12 +423,20 @@ class OverlayService : Service() {
         }
         btnPanelShare.setOnClickListener {
             val chosen = adapter.getSelectedItems().ifEmpty { adapter.getAllItems() }
+            showBubble()
             DragHelper.shareItems(this, chosen)
         }
         panelView.findViewById<View>(R.id.btnPanelClear).setOnClickListener {
-            StashRepository.clear(this)
+            if (StashRepository.canUndo()) StashRepository.undo(this)
+            else {
+                val ids = adapter.getAllItems().map { it.id }
+                showBubble()
+                ConfirmRemoveActivity.launch(this, ids, true)
+            }
         }
     }
+
+    fun collapse() = showBubble()
 
     private fun showBubble() {
         if (panelAdded) {
@@ -416,7 +447,8 @@ class OverlayService : Service() {
             runCatching {
                 windowManager.addView(bubbleView, bubbleParams)
                 bubbleAdded = true
-            }
+                bubbleView.post { if (bubbleAdded) restBubble() }
+            }.onFailure { tip("无法显示小窗，请检查悬浮窗权限"); stopSelf() }
         }
         refreshData()
     }
@@ -431,13 +463,14 @@ class OverlayService : Service() {
             runCatching {
                 windowManager.addView(panelView, panelParams)
                 panelAdded = true
-            }
+            }.onFailure { tip("无法显示小窗，请检查悬浮窗权限"); stopSelf() }
         }
         refreshData()
     }
 
     private fun refreshData() {
-        val items = StashRepository.list(this)
+        val items = StashRepository.list()
+        panelView.findViewById<Button>(R.id.btnPanelClear).text = if (StashRepository.canUndo()) "撤销" else "清空"
         val count = items.size
         if (::bubbleBadge.isInitialized) {
             bubbleBadge.visibility = if (count > 0) View.VISIBLE else View.GONE

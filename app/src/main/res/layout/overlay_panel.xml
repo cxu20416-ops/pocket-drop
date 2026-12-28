@@ -98,12 +98,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingBottom="7dp"
-            android:text="拖顶栏移动 · 点图标预览 · 长按拖出"
+            android:text="拖入暂存 · 双击复制 · 长按拖出"
             android:textColor="@color/text_muted"
             android:textSize="10.5sp" />
 
         <FrameLayout
             android:layout_width="match_parent"
+            android:id="@+id/panelListBox"
             android:layout_height="244dp">
 
             <androidx.recyclerview.widget.RecyclerView

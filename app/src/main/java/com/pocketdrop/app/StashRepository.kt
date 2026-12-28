@@ -4,327 +4,181 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.provider.OpenableColumns
-import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import androidx.room.Room
+import androidx.work.*
 import org.json.JSONArray
 import java.io.File
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.UUID
+import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
+/** All database mutations are serialized. UI reads immutable snapshots only. */
 object StashRepository {
-    private const val STASH_DIR = "stash"
-    private const val INDEX_FILE = "index.json"
-
-    private val lock = Any()
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private const val UNDO_MS = 15_000L
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
+    private lateinit var db: StashDatabase
+    private val dao get() = db.entries()
+    @Volatile private var snapshot = emptyList<StashItem>()
+    @Volatile private var lastDelete = 0L
+    private var ready = false
 
-    @Volatile
-    private var loaded = false
-    private val items = mutableListOf<StashItem>()
-
-    private fun stashDir(context: Context): File =
-        File(context.applicationContext.filesDir, STASH_DIR).apply {
-            if (!exists()) mkdirs()
-        }
-
-    private fun indexFile(context: Context): File =
-        File(stashDir(context), INDEX_FILE)
-
-    fun addListener(listener: () -> Unit) {
-        listeners.addIfAbsent(listener)
-    }
-
-    fun removeListener(listener: () -> Unit) {
-        listeners.remove(listener)
-    }
-
-    private fun notifyListeners() {
-        mainHandler.post {
-            for (l in listeners) l()
-        }
-    }
-
-    private fun ensureLoadedLocked(context: Context) {
-        if (loaded) return
-        loaded = true
-        val file = indexFile(context)
-        if (!file.exists()) return
-        try {
-            val arr = JSONArray(file.readText(Charsets.UTF_8))
-            val dir = stashDir(context)
-            for (i in 0 until arr.length()) {
-                val item = StashItem.fromJson(arr.getJSONObject(i))
-                if (item.isText || (item.storedFileName != null && File(dir, item.storedFileName).exists())) {
-                    items.add(item)
-                }
-            }
-        } catch (_: Exception) {
-            items.clear()
-        }
-    }
-
-    private fun saveLocked(context: Context) {
-        val dir = stashDir(context)
-        val tmp = File(dir, "$INDEX_FILE.tmp")
-        val target = File(dir, INDEX_FILE)
-        val arr = JSONArray()
-        for (item in items) arr.put(item.toJson())
-        tmp.writeText(arr.toString(), Charsets.UTF_8)
-        if (!tmp.renameTo(target)) {
-            target.writeText(arr.toString(), Charsets.UTF_8)
-            tmp.delete()
-        }
-    }
-
-    fun list(context: Context): List<StashItem> = synchronized(lock) {
-        ensureLoadedLocked(context)
-        items.toList()
-    }
+    fun dir(context: Context) = File(context.filesDir, "stash").apply { mkdirs() }
+    fun list() = snapshot
+    fun canUndo() = lastDelete > System.currentTimeMillis() - UNDO_MS
+    fun addListener(listener: () -> Unit) { listeners.addIfAbsent(listener) }
+    fun removeListener(listener: () -> Unit) { listeners.remove(listener) }
 
     fun fileFor(context: Context, item: StashItem): File? {
         val name = item.storedFileName ?: return null
-        val file = File(stashDir(context), name)
-        return if (file.exists()) file else null
+        if (File(name).name != name || name == "." || name == "..") return null
+        return File(File(context.filesDir, "stash"), name)
     }
 
-    fun contentUriFor(context: Context, item: StashItem): Uri? {
-        val file = fileFor(context, item) ?: return null
-        val authority = "${context.applicationContext.packageName}.fileprovider"
-        return FileProvider.getUriForFile(context.applicationContext, authority, file)
-    }
+    fun contentUriFor(context: Context, item: StashItem): Uri? =
+        fileFor(context, item)?.let { FileProvider.getUriForFile(context, context.packageName + ".fileprovider", it, item.displayName) }
 
-    fun addFromUris(context: Context, uris: List<Uri>, fallbackMime: String? = null): Int {
-        val app = context.applicationContext
-        val dir = stashDir(app)
-        val added = mutableListOf<StashItem>()
-
-        for (uri in uris) {
-            try {
-                val resolvedMime = app.contentResolver.getType(uri)
-                    ?.takeIf { it.isNotBlank() }
-                    ?: fallbackMime?.takeIf { it.isNotBlank() && it != "*/*" }
-                    ?: "application/octet-stream"
-
-                var displayName = queryDisplayName(app, uri)
-                if (displayName.isNullOrBlank()) {
-                    val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(resolvedMime)
-                    displayName = if (!ext.isNullOrBlank()) {
-                        "file_${System.currentTimeMillis()}.$ext"
-                    } else {
-                        "file_${System.currentTimeMillis()}"
-                    }
+    private fun initialize(c: Context) {
+        if (ready) return
+        if (!::db.isInitialized) db = Room.databaseBuilder(c, StashDatabase::class.java, "stash.db").build()
+        val folder = dir(c)
+        val index = File(folder, "index.json")
+        val state = c.getSharedPreferences("storage", Context.MODE_PRIVATE)
+        if (!state.getBoolean("imported", false)) {
+            val old = mutableListOf<StashItem>()
+            if (index.exists()) {
+                runCatching {
+                    val array = JSONArray(index.readText())
+                    for (i in 0 until array.length()) old += StashItem.fromJson(array.getJSONObject(i))
+                }.onFailure { c.tip("旧索引损坏，保留原件并恢复可读文件") }
+            }
+            val names = old.mapNotNull { it.storedFileName }.toSet()
+            folder.listFiles()?.filter { it.isFile && it.name !in names && it.name.matches(Regex("[a-f0-9-]{36}_.+")) }
+                ?.forEach {
+                    old += StashItem(it.name.take(36), StashItem.KIND_FILE, it.name.drop(37),
+                        java.net.URLConnection.guessContentTypeFromName(it.name) ?: "application/octet-stream",
+                        it.name, sizeBytes = it.length(), createdAt = it.lastModified())
                 }
-
-                val safeName = displayName.replace(Regex("[^A-Za-z0-9._\\-\\u4e00-\\u9fa5]"), "_")
-                    .takeLast(80)
-                    .ifBlank { "file" }
-                val id = UUID.randomUUID().toString()
-                val storedName = "${id}_$safeName"
-                val dest = File(dir, storedName)
-
-                var totalBytes = 0L
-                val input = app.contentResolver.openInputStream(uri) ?: continue
-                input.use { src ->
-                    FileOutputStream(dest).use { dst ->
-                        val buf = ByteArray(16 * 1024)
+            db.runInTransaction {
+                for (item in old) {
+                    val file = fileFor(c, item)
+                    if (!item.isText && file?.isFile != true) continue
+                    val hash = if (item.isText) digest(item.textContent.orEmpty()) else file!!.inputStream().use { input ->
+                        val md = MessageDigest.getInstance("SHA-256")
+                        val buffer = ByteArray(65536)
                         while (true) {
-                            val read = src.read(buf)
-                            if (read <= 0) break
-                            dst.write(buf, 0, read)
-                            totalBytes += read
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            md.update(buffer, 0, n)
                         }
+                        hex(md.digest())
                     }
+                    dao.put(Entry(item.id, item.toJson().toString(), hash, item.createdAt))
                 }
-
-                if (totalBytes == 0L) {
-                    dest.delete()
-                    continue
-                }
-
-                added.add(
-                    StashItem(
-                        id = id,
-                        kind = StashItem.KIND_FILE,
-                        displayName = displayName,
-                        mimeType = resolvedMime,
-                        storedFileName = storedName,
-                        sizeBytes = totalBytes
-                    )
-                )
-            } catch (_: Exception) {
-                // Skip unreadable URI and continue processing remaining items.
             }
+            check(state.edit().putBoolean("imported", true).commit())
         }
-
-        if (added.isNotEmpty()) {
-            synchronized(lock) {
-                ensureLoadedLocked(app)
-                items.addAll(0, added.reversed())
-                saveLocked(app)
-            }
-            notifyListeners()
-        }
-        return added.size
+        ready = true
     }
 
-    fun looksLikeImageUrl(raw: String): Boolean {
-        val text = raw.trim()
-        if (!text.startsWith("http://", ignoreCase = true) && !text.startsWith("https://", ignoreCase = true)) {
+    fun hex(bytes: ByteArray) = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+    private fun digest(text: String) = "text:" + hex(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
+
+    private fun refresh() {
+        val rows = dao.all()
+        snapshot = rows.filter { it.deleted == 0L }.map { it.item() }
+        lastDelete = rows.maxOfOrNull { it.deleted } ?: 0L
+        main.post { listeners.forEach { it() } }
+    }
+
+    fun execute(context: Context, done: (Boolean) -> Unit = {}, block: (Context) -> Unit) {
+        val app = context.applicationContext
+        worker.execute {
+            val ok = runCatching {
+                initialize(app)
+                block(app)
+                refresh()
+            }.onFailure {
+                android.util.Log.e("PocketDrop", "Storage operation failed", it)
+                app.tip("暂存操作失败，请检查剩余空间和文件权限")
+            }.isSuccess
+            main.post { done(ok) }
+        }
+    }
+
+    // Only called by the storage queue. A duplicate restores a recently removed entry.
+    fun insert(item: StashItem, hash: String = digest(item.textContent.orEmpty())): Boolean {
+        val existing = dao.duplicate(hash)
+        if (existing != null) {
+            dao.put(existing.copy(deleted = 0, created = System.currentTimeMillis()))
             return false
         }
-        if (text.contains('\n') || text.contains(' ')) return false
-        val path = text.substringBefore('?').substringBefore('#').lowercase()
-        return path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") ||
-            path.endsWith(".webp") || path.endsWith(".gif") || path.endsWith(".bmp")
-    }
-
-    fun addFromImageUrl(context: Context, rawUrl: String): Boolean {
-        val app = context.applicationContext
-        val dir = stashDir(app)
-        val maxBytes = 25L * 1024L * 1024L
-        var conn: HttpURLConnection? = null
-        return try {
-            val url = URL(rawUrl.trim())
-            conn = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8_000
-                readTimeout = 12_000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "PocketDrop/1.3")
-            }
-            if (conn.responseCode !in 200..299) return false
-            val rawType = conn.contentType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
-            if (!rawType.startsWith("image/")) return false
-
-            val urlName = rawUrl.substringBefore('?').substringBefore('#').substringAfterLast('/')
-            val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(rawType) ?: "jpg"
-            val displayName = if (urlName.contains('.') && urlName.length <= 80) {
-                urlName
-            } else {
-                "img_${System.currentTimeMillis()}.$ext"
-            }
-            val safeName = displayName.replace(Regex("[^A-Za-z0-9._\\-\\u4e00-\\u9fa5]"), "_")
-                .takeLast(80)
-                .ifBlank { "img.$ext" }
-            val id = UUID.randomUUID().toString()
-            val storedName = "${id}_$safeName"
-            val dest = File(dir, storedName)
-
-            var totalBytes = 0L
-            conn.inputStream.use { src ->
-                FileOutputStream(dest).use { dst ->
-                    val buf = ByteArray(16 * 1024)
-                    while (true) {
-                        val read = src.read(buf)
-                        if (read <= 0) break
-                        totalBytes += read
-                        if (totalBytes > maxBytes) {
-                            dest.delete()
-                            return false
-                        }
-                        dst.write(buf, 0, read)
-                    }
-                }
-            }
-            if (totalBytes == 0L) {
-                dest.delete()
-                return false
-            }
-
-            val item = StashItem(
-                id = id,
-                kind = StashItem.KIND_FILE,
-                displayName = displayName,
-                mimeType = rawType,
-                storedFileName = storedName,
-                sizeBytes = totalBytes
-            )
-            synchronized(lock) {
-                ensureLoadedLocked(app)
-                items.add(0, item)
-                saveLocked(app)
-            }
-            notifyListeners()
-            true
-        } catch (_: Exception) {
-            false
-        } finally {
-            conn?.disconnect()
-        }
-    }
-
-    fun addText(context: Context, text: String): Boolean {
-        val cleaned = text.trim()
-        if (cleaned.isEmpty()) return false
-        val title = cleaned.lineSequence().firstOrNull()?.take(36) ?: "文本片段"
-        val item = StashItem(
-            id = UUID.randomUUID().toString(),
-            kind = StashItem.KIND_TEXT,
-            displayName = title,
-            mimeType = "text/plain",
-            textContent = cleaned,
-            sizeBytes = cleaned.toByteArray(Charsets.UTF_8).size.toLong()
-        )
-        synchronized(lock) {
-            ensureLoadedLocked(context)
-            items.add(0, item)
-            saveLocked(context)
-        }
-        notifyListeners()
+        dao.put(Entry(item.id, item.toJson().toString(), hash, item.createdAt))
         return true
     }
 
-    fun remove(context: Context, id: String) {
-        val app = context.applicationContext
-        val dir = stashDir(app)
-        var removed = false
-        synchronized(lock) {
-            ensureLoadedLocked(app)
-            val idx = items.indexOfFirst { it.id == id }
-            if (idx >= 0) {
-                val target = items.removeAt(idx)
-                target.storedFileName?.let { File(dir, it).delete() }
-                saveLocked(app)
-                removed = true
-            }
-        }
-        if (removed) notifyListeners()
+    fun pin(c: Context, id: String) = execute(c) { dao.pin(id) }
+    fun remove(c: Context, id: String) = removeMany(c, listOf(id))
+    fun removeMany(c: Context, ids: List<String>) = execute(c) { app ->
+        val now = System.currentTimeMillis()
+        db.runInTransaction { ids.forEach { dao.trash(it, now) } }
+        queuePurge(app)
     }
 
-    fun clear(context: Context) {
-        val app = context.applicationContext
-        val dir = stashDir(app)
-        synchronized(lock) {
-            ensureLoadedLocked(app)
-            for (item in items) {
-                item.storedFileName?.let { File(dir, it).delete() }
-            }
-            items.clear()
-            saveLocked(app)
+    fun undo(c: Context) {
+        val since = System.currentTimeMillis() - UNDO_MS
+        execute(c) { app ->
+            val count = dao.undo(since)
+            app.tip("已恢复 $count 项")
         }
-        notifyListeners()
     }
 
-    private fun queryDisplayName(context: Context, uri: Uri): String? {
-        return try {
-            context.contentResolver.query(
-                uri,
-                arrayOf(OpenableColumns.DISPLAY_NAME),
-                null,
-                null,
-                null
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx >= 0) cursor.getString(idx) else null
-                } else null
-            }
-        } catch (_: Exception) {
-            null
+    private fun queuePurge(c: Context) {
+        main.postDelayed({ cleanup(c) }, UNDO_MS + 100)
+        WorkManager.getInstance(c).enqueueUniqueWork("purge", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<CleanupWorker>().setInitialDelay(UNDO_MS + 1, TimeUnit.MILLISECONDS).build())
+    }
+
+    fun cleanup(c: Context, done: (Boolean) -> Unit = {}): Unit = execute(c, done) { app ->
+        val now = System.currentTimeMillis()
+        val ttl = AppPrefs.ttl(app)
+        if (ttl > 0) dao.expire(now, now - ttl)
+        val rows = dao.all()
+        for (row in rows) {
+            if (row.deleted == 0L || row.deleted > now - UNDO_MS) continue
+            val file = fileFor(app, row.item())
+            if (file == null || !file.exists() || file.delete()) dao.erase(row)
         }
+        if (rows.any { it.deleted > now - UNDO_MS }) {
+            main.postDelayed({ cleanup(app) }, UNDO_MS + 100)
+        }
+        dir(app).listFiles()?.filter { it.name.matches(Regex("[a-f0-9-]{36}[.]partial")) }?.forEach { it.delete() }
+    }
+
+    fun schedule(c: Context) {
+        val work = WorkManager.getInstance(c)
+        if (AppPrefs.ttl(c) == 0L) work.cancelUniqueWork("expiry")
+        else work.enqueueUniquePeriodicWork("expiry", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<CleanupWorker>(15, TimeUnit.MINUTES).build())
+        cleanup(c)
+    }
+}
+
+class CleanupWorker(c: Context, params: WorkerParameters) : Worker(c, params) {
+    override fun doWork(): Result {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var success = false
+        StashRepository.cleanup(applicationContext) { success = it; latch.countDown() }
+        return if (latch.await(60, TimeUnit.SECONDS) && success) Result.success() else Result.retry()
+    }
+}
+
+class PocketApp : android.app.Application() {
+    override fun onCreate() {
+        super.onCreate()
+        StashRepository.cleanup(this)
     }
 }

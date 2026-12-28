@@ -37,10 +37,18 @@ class StashAdapter(
     }
 
     fun submitList(items: List<StashItem>) {
+        val previous = data
+        val diff = androidx.recyclerview.widget.DiffUtil.calculateDiff(object : androidx.recyclerview.widget.DiffUtil.Callback() {
+            override fun getOldListSize() = previous.size
+            override fun getNewListSize() = items.size
+            override fun areItemsTheSame(i: Int, j: Int) = previous[i].id == items[j].id
+            override fun areContentsTheSame(i: Int, j: Int) = previous[i] == items[j]
+        })
         data = items
         val validIds = items.mapTo(HashSet()) { it.id }
-        selectedIds.retainAll(validIds)
-        notifyDataSetChanged()
+        val removed = selectedIds.retainAll(validIds)
+        diff.dispatchUpdatesTo(this)
+        if (removed) notifyItemRangeChanged(0, itemCount, "selection")
         onSelectionChanged(selectedIds.size)
     }
 
@@ -53,12 +61,35 @@ class StashAdapter(
         val selectAll = selectedIds.size < data.size
         selectedIds.clear()
         if (selectAll) selectedIds.addAll(data.map { it.id })
-        notifyDataSetChanged()
-        onSelectionChanged(selectedIds.size)
+        updateSelection()
         return selectAll
     }
 
+    private var pendingId: String? = null
+    private var pending: Runnable? = null
+    private fun cancelClick() {
+        pending?.let { mainHandler.removeCallbacks(it) }
+        pendingId = null
+        pending = null
+    }
+
+    private fun updateSelection() {
+        onSelectionChanged(selectedIds.size)
+        notifyItemRangeChanged(0, itemCount, "selection")
+    }
+
+    private fun copy(item: StashItem) {
+        runCatching {
+            val clip = if (item.isText) android.content.ClipData.newPlainText("随手传", item.textContent)
+            else android.content.ClipData.newUri(context.contentResolver, item.displayName,
+                requireNotNull(StashRepository.contentUriFor(context, item)))
+            context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
+            context.tip("已复制到剪贴板")
+        }.onFailure { context.tip("无法复制，请尝试分享") }
+    }
+
     fun release() {
+        cancelClick()
         thumbExecutor.shutdownNow()
     }
 
@@ -76,7 +107,7 @@ class StashAdapter(
         holder.root.setBackgroundResource(
             if (isSelected) R.drawable.bg_item_selected else R.drawable.bg_item
         )
-        holder.name.text = item.displayName
+        holder.name.text = (if (item.pinned) "★ " else "") + item.displayName
         holder.meta.text = if (isSelected && selectedIds.size > 1) {
             "${item.formattedSize()} · 长按批量拖出 (${selectedIds.size})"
         } else {
@@ -90,20 +121,28 @@ class StashAdapter(
             if (pos == RecyclerView.NO_POSITION) return@setOnCheckedChangeListener
             val target = data[pos]
             if (checked) selectedIds.add(target.id) else selectedIds.remove(target.id)
-            holder.root.setBackgroundResource(
-                if (checked) R.drawable.bg_item_selected else R.drawable.bg_item
-            )
-            onSelectionChanged(selectedIds.size)
-            holder.itemView.post { notifyItemChanged(pos) }
+            updateSelection()
         }
 
         holder.root.setOnClickListener {
-            val pos = holder.bindingAdapterPosition
-            if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
-            val target = data[pos]
-            if (selectedIds.contains(target.id)) selectedIds.remove(target.id) else selectedIds.add(target.id)
-            notifyItemChanged(pos)
-            onSelectionChanged(selectedIds.size)
+            if (pendingId == item.id) {
+                cancelClick()
+                copy(item)
+            } else {
+                val previous = pending
+                cancelClick()
+                previous?.run()
+                pendingId = item.id
+                pending = Runnable {
+                    pendingId = null
+                    pending = null
+                    if (data.any { it.id == item.id }) {
+                        if (!selectedIds.add(item.id)) selectedIds.remove(item.id)
+                        updateSelection()
+                    }
+                }
+                mainHandler.postDelayed(pending!!, android.view.ViewConfiguration.getDoubleTapTimeout().toLong())
+            }
         }
 
         holder.root.setOnLongClickListener { view ->
@@ -128,6 +167,7 @@ class StashAdapter(
         }
 
         holder.thumbContainer.setOnClickListener {
+            if (context is OverlayService) context.collapse()
             PreviewActivity.launch(context, item.id)
         }
 
