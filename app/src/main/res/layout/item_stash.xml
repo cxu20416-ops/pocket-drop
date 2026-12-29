@@ -24,14 +24,13 @@
         android:layout_width="44dp"
         android:layout_height="44dp"
         android:layout_marginEnd="10dp"
-        android:background="@drawable/bg_thumb"
-        android:clipToOutline="true">
+        android:background="@drawable/bg_thumb">
 
         <ImageView
             android:id="@+id/itemThumb"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:contentDescription="缩略图"
+            android:contentDescription="@string/item_thumb"
             android:scaleType="centerCrop"
             android:visibility="gone" />
 
@@ -41,7 +40,7 @@
             android:layout_height="20dp"
             android:layout_gravity="center"
             android:background="@drawable/bg_play_circle"
-            android:contentDescription="视频"
+            android:contentDescription="@string/item_video_play"
             android:padding="2dp"
             android:src="@drawable/ic_play_overlay"
             android:visibility="gone" />
@@ -51,9 +50,9 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:text="FILE"
+            android:text="@string/item_ext_badge"
             android:textColor="@color/text_chip"
-            android:textSize="10sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
     </FrameLayout>
 
@@ -69,7 +68,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="middle"
             android:maxLines="1"
-            android:text="file.pdf"
+            android:text="@string/item_name"
             android:textColor="@color/text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -80,7 +79,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:maxLines="1"
-            android:text="1.2 MB · 长按拖出"
+            android:text="@string/item_meta"
             android:textColor="@color/text_muted"
             android:textSize="11sp" />
     </LinearLayout>
@@ -92,7 +91,7 @@
         android:layout_marginStart="6dp"
         android:background="@drawable/bg_chip"
         android:gravity="center"
-        android:text="✕"
+        android:text="@string/item_delete"
         android:textColor="@color/text_muted"
         android:textSize="11sp" />
 </LinearLayout>

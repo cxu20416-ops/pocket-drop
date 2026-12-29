@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
+import androidx.core.graphics.toColorInt
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.RectF
@@ -157,7 +158,7 @@ object DragHelper {
         private val widthPx = (180 * density).toInt()
         private val heightPx = (52 * density).toInt()
         private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#D93E33")
+            color = "#D93E33".toColorInt()
         }
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
@@ -165,7 +166,7 @@ object DragHelper {
             isFakeBoldText = true
         }
         private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#9F231A")
+            color = "#9F231A".toColorInt()
         }
 
         override fun onProvideShadowMetrics(outShadowSize: Point, outShadowTouchPoint: Point) {

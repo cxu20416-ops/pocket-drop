@@ -2,22 +2,21 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/surface_bg"
     android:orientation="vertical"
     android:padding="16dp">
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical">
         <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-            android:text="随手传" android:textColor="@color/text_primary" android:textSize="24sp" android:textStyle="bold"/>
+            android:text="@string/main_title" android:textColor="@color/text_primary" android:textSize="24sp" android:textStyle="bold"/>
         <TextView android:id="@+id/undo" android:layout_width="wrap_content" android:layout_height="match_parent"
-            android:gravity="center" android:text="撤销删除" android:paddingHorizontal="8dp" android:textColor="@color/accent_primary"/>
+            android:gravity="center" android:text="@string/undo" android:paddingHorizontal="8dp" android:textColor="@color/accent_primary"/>
         <TextView android:id="@+id/quickToggle" android:layout_width="wrap_content" android:layout_height="match_parent"
             android:gravity="center" android:paddingHorizontal="8dp" android:textColor="@color/accent_primary"/>
         <TextView android:id="@+id/settings" android:layout_width="wrap_content" android:layout_height="match_parent"
-            android:gravity="center" android:text="设置" android:paddingHorizontal="8dp" android:textColor="@color/text_primary"/>
+            android:gravity="center" android:text="@string/settings" android:paddingHorizontal="8dp" android:textColor="@color/text_primary"/>
     </LinearLayout>
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp"
-        android:textColor="@color/text_secondary" android:text="拖到红球暂存 · 长按拖出 · 双击复制 · 点图标预览"/>
+        android:textColor="@color/text_secondary" android:text="@string/main_tip"/>
     <ScrollView android:id="@+id/options" android:layout_width="match_parent" android:layout_height="wrap_content">
     <LinearLayout
         android:layout_width="match_parent"
@@ -31,7 +30,7 @@
             android:id="@+id/tvPermissionStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="悬浮窗权限：检测中..."
+            android:text="@string/tv_permission_status"
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
@@ -48,7 +47,7 @@
                 android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_button"
-                android:text="授权悬浮窗"
+                android:text="@string/btn_grant_overlay"
                 android:textAllCaps="false"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp" />
@@ -60,7 +59,7 @@
                 android:layout_marginHorizontal="2dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_button"
-                android:text="应用管理"
+                android:text="@string/btn_open_app_info"
                 android:textAllCaps="false"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp" />
@@ -72,7 +71,7 @@
                 android:layout_marginStart="4dp"
                 android:layout_weight="1.15"
                 android:background="@drawable/bg_button_primary"
-                android:text="打开悬浮小窗"
+                android:text="@string/btn_toggle_overlay"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp" />
@@ -87,7 +86,7 @@
             android:lineSpacingExtra="2dp"
             android:paddingHorizontal="10dp"
             android:paddingVertical="8dp"
-            android:text="受限/灰显解决方法：\n1. 点「应用管理」→ 找到「随手传」→ 点进去（部分系统叫应用详情/应用信息）\n2. 右上角「⋮」→「允许受限制的设置」，再回来点「授权悬浮窗」\n3. 小米/OPPO/vivo/荣耀请在权限管理中同时允许「悬浮窗 / 后台弹出界面」"
+            android:text="@string/tv_overlay_tip"
             android:textColor="@color/text_secondary"
             android:textSize="11sp"
             android:visibility="gone" />
@@ -98,7 +97,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:buttonTint="@color/accent_primary"
-            android:text="拖出成功后弹窗确认是否自动移除"
+            android:text="@string/check_confirm_remove"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 
@@ -107,14 +106,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:buttonTint="@color/accent_primary"
-            android:text="小窗开启时自动收入新保存的图片（需相册权限）"
+            android:text="@string/check_auto_capture_photos"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
     </LinearLayout>
     </ScrollView>
     <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:gravity="center_vertical">
-        <EditText android:id="@+id/search" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:singleLine="true" android:hint="搜索名称或正文" android:textSize="14sp" android:inputType="text" />
+        <EditText android:id="@+id/search" android:importantForAutofill="no" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+            android:singleLine="true" android:hint="@string/search" android:textSize="14sp" android:inputType="text" />
         <Spinner android:id="@+id/category" android:layout_width="110dp" android:layout_height="match_parent"/>
     </LinearLayout>
     <LinearLayout
@@ -131,7 +130,7 @@
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/bg_button"
-            android:text="+ 文件"
+            android:text="@string/btn_add_files"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textSize="12sp" />
@@ -143,7 +142,7 @@
             android:layout_marginHorizontal="2dp"
             android:layout_weight="1"
             android:background="@drawable/bg_button"
-            android:text="剪贴板"
+            android:text="@string/btn_clipboard"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textSize="12sp" />
@@ -155,7 +154,7 @@
             android:layout_marginHorizontal="2dp"
             android:layout_weight="1"
             android:background="@drawable/bg_button"
-            android:text="全选"
+            android:text="@string/btn_select_all"
             android:textAllCaps="false"
             android:textColor="@color/text_primary"
             android:textSize="12sp" />
@@ -167,7 +166,7 @@
             android:layout_marginHorizontal="2dp"
             android:layout_weight="1.1"
             android:background="@drawable/bg_button_primary"
-            android:text="分享"
+            android:text="@string/btn_share_selected"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="12sp" />
@@ -179,7 +178,7 @@
             android:layout_marginStart="4dp"
             android:layout_weight="0.9"
             android:background="@drawable/bg_button_danger"
-            android:text="清空"
+            android:text="@string/btn_clear_all"
             android:textAllCaps="false"
             android:textColor="@color/accent_danger"
             android:textSize="12sp" />
@@ -190,7 +189,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:text="暂存区（0 项）"
+        android:text="@string/tv_count"
         android:textColor="@color/text_secondary"
         android:textSize="13sp"
         android:textStyle="bold" />
@@ -212,7 +211,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:gravity="center"
-            android:text="暂存区是空的\n分享进来、读取剪贴板，或分屏直接拖到这里"
+            android:text="@string/tv_empty"
             android:textColor="@color/text_hint"
             android:textSize="14sp" />
     </FrameLayout>

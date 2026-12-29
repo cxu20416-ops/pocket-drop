@@ -12,6 +12,7 @@ import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.doAfterTextChanged
+import androidx.core.view.isVisible
 
 class ShelfTools(private val a: MainActivity, refresh: () -> Unit) {
     private val category = a.findViewById<Spinner>(R.id.category)
@@ -29,7 +30,7 @@ class ShelfTools(private val a: MainActivity, refresh: () -> Unit) {
             val choices = arrayOf("浮窗权限与开关", "悬浮球与自动清理", "隐藏浮窗的应用")
             AlertDialog.Builder(a).setTitle("设置").setItems(choices) { _, i ->
                 when (i) {
-                    0 -> options.visibility = if (options.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                    0 -> options.isVisible = !options.isVisible
                     1 -> preferences()
                     2 -> exclusions()
                 }
@@ -107,7 +108,7 @@ class VisibilityPolicy(private val c: Context, private val hide: (Boolean) -> Un
                 val event = UsageEvents.Event()
                 while (events.hasNextEvent()) {
                     events.getNextEvent(event)
-                    if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) foreground = event.packageName
+                    if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) foreground = event.packageName
                 }
                 since = now
                 hide(foreground in AppPrefs.hidden(c))

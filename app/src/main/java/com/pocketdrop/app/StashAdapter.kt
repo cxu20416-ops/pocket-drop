@@ -2,6 +2,7 @@ package com.pocketdrop.app
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.core.graphics.scale
 import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaMetadataRetriever
@@ -107,7 +108,7 @@ class StashAdapter(
         holder.root.setBackgroundResource(
             if (isSelected) R.drawable.bg_item_selected else R.drawable.bg_item
         )
-        holder.name.text = (if (item.pinned) "★ " else "") + item.displayName
+        holder.name.text = if (item.pinned) holder.itemView.context.getString(R.string.pinned_name, item.displayName) else item.displayName
         holder.meta.text = if (isSelected && selectedIds.size > 1) {
             "${item.formattedSize()} · 长按批量拖出 (${selectedIds.size})"
         } else {
@@ -229,8 +230,7 @@ class StashAdapter(
                 ?: return null
             val scale = targetPx.toFloat() / maxOf(raw.width, raw.height).coerceAtLeast(1)
             if (scale < 1f) {
-                val scaled = Bitmap.createScaledBitmap(
-                    raw,
+                val scaled = raw.scale(
                     (raw.width * scale).toInt().coerceAtLeast(1),
                     (raw.height * scale).toInt().coerceAtLeast(1),
                     true
@@ -265,7 +265,7 @@ class StashAdapter(
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val root: LinearLayout = v.findViewById(R.id.itemRoot)
         val check: CheckBox = v.findViewById(R.id.itemCheck)
-        val thumbContainer: FrameLayout = v.findViewById(R.id.itemThumbContainer)
+        val thumbContainer = v.findViewById<FrameLayout>(R.id.itemThumbContainer).apply { clipToOutline = true }
         val thumb: ImageView = v.findViewById(R.id.itemThumb)
         val videoPlay: ImageView = v.findViewById(R.id.itemVideoPlay)
         val extBadge: TextView = v.findViewById(R.id.itemExtBadge)

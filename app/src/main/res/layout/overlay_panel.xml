@@ -38,7 +38,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:letterSpacing="0.02"
-                android:text="随手传 (0)"
+                android:text="@string/panel_title"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -51,7 +51,7 @@
                 android:background="@drawable/bg_chip"
                 android:paddingHorizontal="9dp"
                 android:paddingVertical="3.5dp"
-                android:text="全选"
+                android:text="@string/btn_panel_select_all"
                 android:textColor="@color/accent_primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -64,7 +64,7 @@
                 android:background="@drawable/bg_chip"
                 android:paddingHorizontal="9dp"
                 android:paddingVertical="3.5dp"
-                android:text="收起"
+                android:text="@string/btn_panel_collapse"
                 android:textColor="@color/text_chip"
                 android:textSize="11sp" />
 
@@ -74,7 +74,7 @@
                 android:layout_height="25dp"
                 android:background="@drawable/bg_chip"
                 android:gravity="center"
-                android:text="✕"
+                android:text="@string/btn_panel_close"
                 android:textColor="@color/text_muted"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -98,9 +98,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingBottom="7dp"
-            android:text="拖入暂存 · 双击复制 · 长按拖出"
+            android:text="@string/panel_tip"
             android:textColor="@color/text_muted"
-            android:textSize="10.5sp" />
+            android:textSize="11sp" />
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -125,7 +125,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="中转站是空的"
+                    android:text="@string/panel_empty"
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -135,7 +135,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:gravity="center"
-                    android:text="分享 / 拖入文件，或点下方「剪贴板」"
+                    android:text="@string/panel_empty_help"
                     android:textColor="@color/text_hint"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -160,7 +160,7 @@
                 android:layout_marginEnd="4dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_button"
-                android:text="剪贴板"
+                android:text="@string/btn_panel_clipboard"
                 android:textAllCaps="false"
                 android:textColor="@color/text_chip"
                 android:textSize="11sp" />
@@ -172,7 +172,7 @@
                 android:layout_marginHorizontal="2dp"
                 android:layout_weight="0.95"
                 android:background="@drawable/bg_button"
-                android:text="主界面"
+                android:text="@string/btn_panel_open_app"
                 android:textAllCaps="false"
                 android:textColor="@color/text_chip"
                 android:textSize="11sp" />
@@ -184,7 +184,7 @@
                 android:layout_marginHorizontal="2dp"
                 android:layout_weight="1.25"
                 android:background="@drawable/bg_button_primary"
-                android:text="分享"
+                android:text="@string/btn_panel_share"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp"
@@ -197,7 +197,7 @@
                 android:layout_marginStart="4dp"
                 android:layout_weight="0.85"
                 android:background="@drawable/bg_button_danger"
-                android:text="清空"
+                android:text="@string/btn_panel_clear"
                 android:textAllCaps="false"
                 android:textColor="@color/accent_danger"
                 android:textSize="11sp" />

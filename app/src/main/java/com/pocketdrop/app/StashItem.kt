@@ -49,9 +49,9 @@ data class StashItem(
         val b = sizeBytes.toDouble()
         return when {
             sizeBytes < 1024L -> "$sizeBytes B"
-            sizeBytes < 1024L * 1024L -> String.format("%.1f KB", b / 1024.0)
-            sizeBytes < 1024L * 1024L * 1024L -> String.format("%.1f MB", b / (1024.0 * 1024.0))
-            else -> String.format("%.2f GB", b / (1024.0 * 1024.0 * 1024.0))
+            sizeBytes < 1024L * 1024L -> String.format(java.util.Locale.getDefault(), "%.1f KB", b / 1024.0)
+            sizeBytes < 1024L * 1024L * 1024L -> String.format(java.util.Locale.getDefault(), "%.1f MB", b / (1024.0 * 1024.0))
+            else -> String.format(java.util.Locale.getDefault(), "%.2f GB", b / (1024.0 * 1024.0 * 1024.0))
         }
     }
 

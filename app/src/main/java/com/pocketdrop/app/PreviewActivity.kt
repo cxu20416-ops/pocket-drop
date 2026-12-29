@@ -39,7 +39,9 @@ class PreviewActivity : AppCompatActivity() {
         setContentView(R.layout.activity_preview)
 
         val metrics = resources.displayMetrics
-        val preview = findViewById<ImageView>(R.id.previewImage).parent as View
+        val iv = findViewById<ImageView>(R.id.previewImage)
+        val preview = iv.parent as View
+        preview.clipToOutline = true
         preview.layoutParams.height = minOf(preview.layoutParams.height,
             (metrics.heightPixels - 245 * metrics.density).toInt().coerceAtLeast(80))
         val itemId = intent.getStringExtra(EXTRA_ITEM_ID)
@@ -51,7 +53,7 @@ class PreviewActivity : AppCompatActivity() {
         }
 
         findViewById<TextView>(R.id.previewTitle).text = item.displayName
-        findViewById<TextView>(R.id.previewMeta).text = "${item.formattedSize()} · ${item.mimeType}"
+        findViewById<TextView>(R.id.previewMeta).text = getString(R.string.preview_meta, item.formattedSize(), item.mimeType)
         findViewById<View>(R.id.btnPreviewClose).setOnClickListener { finish() }
 
         findViewById<TextView>(R.id.pin).apply {
@@ -98,7 +100,6 @@ class PreviewActivity : AppCompatActivity() {
             }
 
             item.isImage -> {
-                val iv = findViewById<ImageView>(R.id.previewImage)
                 iv.visibility = View.VISIBLE
                 val file = StashRepository.fileFor(this, item)
                 if (file != null) {

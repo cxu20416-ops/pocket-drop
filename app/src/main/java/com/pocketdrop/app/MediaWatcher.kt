@@ -87,6 +87,7 @@ class MediaWatcher(
     }
 
     private fun queryNewImages() {
+        if (!registered || !hasReadMediaPermission(context)) return
         try {
             val proj = arrayOf(
                 MediaStore.Images.Media._ID,
@@ -121,7 +122,7 @@ class MediaWatcher(
             if (uris.isNotEmpty() && registered) {
                 val newest = maxSeen
                 mainHandler.post {
-                    if (!registered) return@post
+                    if (!registered || !hasReadMediaPermission(context)) return@post
                     if (importing) { dirty = true; return@post }
                     importing = true
                     Imports.receive(context, Incoming(uris, mime = "image/*"), silent = true) { added ->
@@ -142,7 +143,18 @@ class MediaWatcher(
     }
 
     companion object {
-        fun requiredPermission(): String =
+        fun permissions(): Array<String> =
+            if (Build.VERSION.SDK_INT >= 34) arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            ) else arrayOf(requiredPermission())
+
+        fun hasSelectedAccess(context: Context): Boolean =
+            Build.VERSION.SDK_INT >= 34 && ContextCompat.checkSelfPermission(
+                context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            ) == PackageManager.PERMISSION_GRANTED && !hasReadMediaPermission(context)
+
+        private fun requiredPermission(): String =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 Manifest.permission.READ_MEDIA_IMAGES
             } else {

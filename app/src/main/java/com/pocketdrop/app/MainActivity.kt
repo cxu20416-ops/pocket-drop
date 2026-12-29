@@ -54,18 +54,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val mediaPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            AppPrefs.setAutoCapturePhotosEnabled(this, true)
-            checkAutoCapture.isChecked = true
-            notifyOverlayWatcherChanged()
-            Toast.makeText(this, "已开启相册新图自动收入", Toast.LENGTH_SHORT).show()
-        } else {
-            AppPrefs.setAutoCapturePhotosEnabled(this, false)
-            checkAutoCapture.isChecked = false
-            Toast.makeText(this, "需要相册权限才能自动收入新保存的图片", Toast.LENGTH_SHORT).show()
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        val full = MediaWatcher.hasReadMediaPermission(this)
+        AppPrefs.setAutoCapturePhotosEnabled(this, full)
+        checkAutoCapture.isChecked = full
+        notifyOverlayWatcherChanged()
+        val message = when {
+            full -> R.string.media_enabled
+            MediaWatcher.hasSelectedAccess(this) -> R.string.partial_access
+            else -> R.string.media_denied
         }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
     private val pickFilesLauncher = registerForActivityResult(
@@ -137,7 +137,7 @@ class MainActivity : AppCompatActivity() {
                 notifyOverlayWatcherChanged()
             } else {
                 checkAutoCapture.isChecked = false
-                mediaPermissionLauncher.launch(MediaWatcher.requiredPermission())
+                mediaPermissionLauncher.launch(MediaWatcher.permissions())
             }
         }
 
@@ -178,6 +178,14 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         DropTarget.attach(this)
+        if (!MediaWatcher.hasReadMediaPermission(this) && AppPrefs.isAutoCapturePhotosEnabled(this)) {
+            AppPrefs.setAutoCapturePhotosEnabled(this, false)
+            checkAutoCapture.isChecked = false
+            notifyOverlayWatcherChanged()
+            if (MediaWatcher.hasSelectedAccess(this)) {
+                Toast.makeText(this, R.string.partial_access, Toast.LENGTH_LONG).show()
+            }
+        }
         StashRepository.cleanup(this)
         updatePermissionUi()
         refreshList()
@@ -316,7 +324,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshList() {
         val items = tools.filter(StashRepository.list())
-        tvCount.text = "暂存区（${items.size} 项）"
+        tvCount.text = getString(R.string.stash_count, items.size)
         tvEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         adapter.submitList(items)
     }

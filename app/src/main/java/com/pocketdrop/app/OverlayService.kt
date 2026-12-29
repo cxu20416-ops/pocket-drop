@@ -169,17 +169,14 @@ class OverlayService : Service() {
         }
     }
 
-    private fun themedInflater(): LayoutInflater {
+    private fun overlayLayout(layout: Int): View {
         val themed = ContextThemeWrapper(this, R.style.Theme_PocketDrop)
-        return LayoutInflater.from(themed)
+        return LayoutInflater.from(themed).inflate(layout, android.widget.FrameLayout(themed), false)
     }
 
     private fun startForegroundCompat() {
-        val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        } else {
-            PendingIntent.FLAG_UPDATE_CURRENT
-        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val mainPending = PendingIntent.getActivity(this, 3, Intent(this, MainActivity::class.java), pendingFlags)
         val openIntent = Intent(this, OverlayService::class.java).apply { action = ACTION_EXPAND }
         val openPending = PendingIntent.getService(this, 1, openIntent, pendingFlags)
         val stopIntent = Intent(this, OverlayService::class.java).apply { action = ACTION_STOP }
@@ -190,7 +187,7 @@ class OverlayService : Service() {
             .setContentTitle(getString(R.string.notif_title))
             .setContentText(getString(R.string.notif_text))
             .setOngoing(true)
-            .setContentIntent(openPending)
+            .setContentIntent(mainPending)
             .addAction(0, getString(R.string.notif_action_open), openPending)
             .addAction(0, getString(R.string.notif_action_stop), stopPending)
             .build()
@@ -262,7 +259,7 @@ class OverlayService : Service() {
     }
 
     private fun initBubbleView() {
-        bubbleView = themedInflater().inflate(R.layout.overlay_bubble, null)
+        bubbleView = overlayLayout(R.layout.overlay_bubble)
         bubbleBadge = bubbleView.findViewById(R.id.bubbleBadge)
 
         val dm = resources.displayMetrics
@@ -284,7 +281,8 @@ class OverlayService : Service() {
         var downRawY = 0f
         var dragged = false
 
-        bubbleView.setOnTouchListener { _, event ->
+        bubbleView.setOnClickListener { showPanel() }
+        bubbleView.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     revealBubble()
@@ -312,7 +310,7 @@ class OverlayService : Service() {
 
                 MotionEvent.ACTION_UP -> {
                     if (!dragged) {
-                        showPanel()
+                        view.performClick()
                     } else {
                         val center = bubbleParams.x + (32 * dm.density).toInt()
                         bubbleParams.x = if (center < dm.widthPixels / 2) {
@@ -333,7 +331,7 @@ class OverlayService : Service() {
     }
 
     private fun initPanelView() {
-        panelView = themedInflater().inflate(R.layout.overlay_panel, null)
+        panelView = overlayLayout(R.layout.overlay_panel)
         panelTitle = panelView.findViewById(R.id.panelTitle)
         panelEmpty = panelView.findViewById(R.id.panelEmpty)
         btnPanelSelectAll = panelView.findViewById(R.id.btnPanelSelectAll)
@@ -385,9 +383,13 @@ class OverlayService : Service() {
         var startY = 0
         var downRawX = 0f
         var downRawY = 0f
-        header.setOnTouchListener { _, event ->
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        var moving = false
+        header.setOnClickListener { showBubble() }
+        header.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    moving = false
                     startX = panelParams.x
                     startY = panelParams.y
                     downRawX = event.rawX
@@ -396,6 +398,9 @@ class OverlayService : Service() {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
+                    if (!moving && abs(event.rawX - downRawX) <= slop && abs(event.rawY - downRawY) <= slop)
+                        return@setOnTouchListener true
+                    moving = true
                     panelParams.x = (startX + (event.rawX - downRawX).toInt())
                         .coerceIn(0, (dm.widthPixels - panelWidthPx).coerceAtLeast(0))
                     panelParams.y = (startY + (event.rawY - downRawY).toInt())
@@ -404,6 +409,11 @@ class OverlayService : Service() {
                     true
                 }
 
+                MotionEvent.ACTION_UP -> {
+                    if (!moving) view.performClick()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> true
                 else -> false
             }
         }
@@ -477,7 +487,7 @@ class OverlayService : Service() {
             bubbleBadge.text = if (count > 99) "99+" else count.toString()
         }
         if (::panelTitle.isInitialized) {
-            panelTitle.text = "随手传 ($count)"
+            panelTitle.text = getString(R.string.panel_count, count)
         }
         if (::panelEmpty.isInitialized) {
             panelEmpty.visibility = if (count == 0) View.VISIBLE else View.GONE

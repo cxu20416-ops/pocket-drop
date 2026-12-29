@@ -1,6 +1,7 @@
 package com.pocketdrop.app
 
 import android.content.Context
+import androidx.core.content.edit
 
 object AppPrefs {
     private const val PREF_NAME = "pocketdrop_prefs"
@@ -13,11 +14,7 @@ object AppPrefs {
             .getBoolean(KEY_CONFIRM_REMOVE, true)
 
     fun setConfirmRemoveEnabled(context: Context, enabled: Boolean) {
-        context.applicationContext
-            .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_CONFIRM_REMOVE, enabled)
-            .apply()
+        prefs(context).edit { putBoolean(KEY_CONFIRM_REMOVE, enabled) }
     }
 
     fun isAutoCapturePhotosEnabled(context: Context): Boolean =
@@ -26,11 +23,7 @@ object AppPrefs {
             .getBoolean(KEY_AUTO_CAPTURE_PHOTOS, false)
 
     fun setAutoCapturePhotosEnabled(context: Context, enabled: Boolean) {
-        context.applicationContext
-            .getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_AUTO_CAPTURE_PHOTOS, enabled)
-            .apply()
+        prefs(context).edit { putBoolean(KEY_AUTO_CAPTURE_PHOTOS, enabled) }
     }
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -38,7 +31,11 @@ object AppPrefs {
     fun ttl(c: Context) = prefs(c).getLong("ttl", 0)
     fun hidden(c: Context) = prefs(c).getStringSet("hidden", emptySet()).orEmpty()
     fun update(c: Context, edge: Boolean, ttl: Long, hidden: Set<String>) {
-        prefs(c).edit().putBoolean("edge", edge).putLong("ttl", ttl).putStringSet("hidden", hidden).apply()
+        prefs(c).edit {
+            putBoolean("edge", edge)
+            putLong("ttl", ttl)
+            putStringSet("hidden", hidden)
+        }
         StashRepository.schedule(c)
     }
 }

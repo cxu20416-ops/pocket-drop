@@ -12,7 +12,6 @@
     <color name="surface_subtle">#2A2A30</color>
     <color name="surface_button_top">#34343B</color>
     <color name="surface_button_bottom">#25252B</color>
-    <color name="surface_chip">#32323A</color>
     <color name="surface_danger">#382224</color>
     <color name="surface_danger_bottom">#2B191B</color>
 

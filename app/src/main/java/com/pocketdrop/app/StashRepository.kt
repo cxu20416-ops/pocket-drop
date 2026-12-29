@@ -79,7 +79,10 @@ object StashRepository {
                     dao.put(Entry(item.id, item.toJson().toString(), hash, item.createdAt))
                 }
             }
-            check(state.edit().putBoolean("imported", true).commit())
+            // KTX edit returns Unit. Verify the synchronous write before marking migration ready.
+            val migration = state.edit()
+            migration.putBoolean("imported", true)
+            check(migration.commit()) { "Could not persist the stash migration marker" }
         }
         ready = true
     }

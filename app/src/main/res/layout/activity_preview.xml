@@ -24,7 +24,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="middle"
                 android:maxLines="1"
-                android:text="预览"
+                android:text="@string/preview_title"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -46,7 +46,7 @@
             android:layout_marginStart="8dp"
             android:background="@drawable/bg_chip"
             android:gravity="center"
-            android:text="✕"
+            android:text="@string/btn_preview_close"
             android:textColor="@color/text_chip"
             android:textSize="12sp" />
     </LinearLayout>
@@ -55,14 +55,13 @@
         android:layout_width="match_parent"
         android:layout_height="280dp"
         android:layout_marginTop="12dp"
-        android:background="@drawable/bg_thumb"
-        android:clipToOutline="true">
+        android:background="@drawable/bg_thumb">
 
         <ImageView
             android:id="@+id/previewImage"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:contentDescription="图片预览"
+            android:contentDescription="@string/preview_image"
             android:scaleType="fitCenter"
             android:visibility="gone" />
 
@@ -105,7 +104,7 @@
                 android:background="@drawable/bg_chip"
                 android:paddingHorizontal="14dp"
                 android:paddingVertical="8dp"
-                android:text="FILE"
+                android:text="@string/preview_other_badge"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -115,7 +114,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:gravity="center"
-                android:text="暂不支持内置预览此格式\n可点下方「打开」用其他应用查看"
+                android:text="@string/preview_unsupported"
                 android:textColor="@color/text_muted"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -124,7 +123,7 @@
         <TextView android:id="@+id/pin" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
             android:gravity="center" android:textColor="@color/accent_primary"/>
         <TextView android:id="@+id/recognize" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
-            android:gravity="center" android:textColor="@color/text_primary" android:text="识别文字" android:visibility="gone"/>
+            android:gravity="center" android:textColor="@color/text_primary" android:text="@string/recognize" android:visibility="gone"/>
     </LinearLayout>
     <LinearLayout
         android:layout_width="match_parent"
@@ -139,7 +138,7 @@
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
             android:background="@drawable/bg_button_primary"
-            android:text="打开"
+            android:text="@string/btn_preview_primary"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
@@ -152,7 +151,7 @@
             android:layout_marginHorizontal="3dp"
             android:layout_weight="1"
             android:background="@drawable/bg_button"
-            android:text="分享"
+            android:text="@string/btn_preview_share"
             android:textAllCaps="false"
             android:textColor="@color/text_chip"
             android:textSize="12sp" />
@@ -164,7 +163,7 @@
             android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:background="@drawable/bg_button_danger"
-            android:text="移除"
+            android:text="@string/btn_preview_delete"
             android:textAllCaps="false"
             android:textColor="@color/accent_danger"
             android:textSize="12sp" />
